@@ -6,8 +6,7 @@ History lives in `CHANGELOG.md` and `VALIDATION.md`; policy in `DECISIONS.md`; t
   for Risk of Rain 2, CLI first.
 - **Version:** 1.17.0 (2026-12-03), owner upgrade. Released and verified: tag `v1.17.0` on `36661ec`, published
   bytes checked with `release-check --require-verified`. Rollback: v1.16.1.
-- **NEXT ACTION:** none owed. The owner decides the workspace cleanup in PLAN.md row F16; the next feature work is
-  the first item under Open.
+- **NEXT ACTION:** none owed. The next feature work is the first item under Open.
 
 ## Run it
 
