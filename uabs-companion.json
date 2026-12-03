@@ -1,0 +1,54 @@
+{
+ "schema": 1,
+ "id": "ror2-forge",
+ "entry": {
+  "root_env": "ROR2_FORGE_ROOT",
+  "title": "Risk of Rain 2 Forge",
+  "repo": "https://github.com/SenjuWoo/Risk-Of-Rain-2-Forge",
+  "install": {
+   "kind": "source_zip",
+   "asset": "Risk-of-Rain-2-Forge-*-source.zip",
+   "entrypoint": "forge.cmd setup"
+  },
+  "update": {
+   "entrypoint": null,
+   "note": "Replace the source tree with a newer release archive (projects/, artifacts/, tools/ and .venv/ are untracked and stay), then run forge.cmd setup. `forge updates` reports dependency pins, not Forge releases."
+  },
+  "doctor": {
+   "entrypoint": [
+    "python",
+    "forge.py",
+    "doctor"
+   ]
+  },
+  "markers": [
+   "forge.cmd",
+   "ror2forge"
+  ],
+  "capabilities": {
+   "cli": "forge.cmd",
+   "listing": "forge.cmd capabilities",
+   "verify": "forge.cmd verify --quick",
+   "mcp": "opt-in",
+   "skills": [
+    "ror2-forge"
+   ],
+   "gui": false
+  },
+  "requires": [
+   "Python 3.11+",
+   ".NET SDK 10+ for setup (8+ builds the templates)",
+   "Risk of Rain 2 install only for symbols/inspect of game assemblies; builds and packaging need no game"
+  ],
+  "platforms": [
+   "windows"
+  ],
+  "notes": "MCP is opt-in and must stay scoped; doctor reports toolchain, game discovery and own payload separately and exits nonzero only for toolchain or payload failures.",
+  "launch": [
+   {
+    "name": "ror2-forge",
+    "launcher": "forge.cmd"
+   }
+  ]
+ }
+}

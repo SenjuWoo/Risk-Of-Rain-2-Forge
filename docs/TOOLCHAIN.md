@@ -1,11 +1,11 @@
 # Toolchain and recovery
 
-Verified on 2026-10-27 against local Steam build 25921972, Unity 2021.3.45f2. Discovery is read-only; these observations are not promises about a future game patch.
+Verified on 2026-12-03 against local Steam build 26929763, Unity 2021.3.45f2 (first verified 2026-10-27 on build 25921972). Discovery is read-only; these observations are not promises about a future game patch.
 
 | Component | Pin | Role |
 |---|---|---|
 | Python | Existing 3.14.10 here; CLI needs 3.11+ | Dependency-free CLI and local MCP environment |
-| .NET SDK | Existing 10.0.403 here; setup needs 10+ | netstandard2.1 compiler and official tools |
+| .NET SDK | 11.0.100 selected here (10.0.x in CI); setup needs 10+, the templates build with 8+ | netstandard2.1 compiler and official tools |
 | ILSpy / ilspycmd | 11.2.0.10050 | Exact type/member decompilation |
 | Thunderstore CLI / tcli | 0.2.4 | Official optional advanced packaging/publishing tooling; forge never invokes upload |
 | MCP Python SDK | 2.3.0 | Optional stdio adapter; never loaded by CLI-only operations |
@@ -13,6 +13,7 @@ Verified on 2026-10-27 against local Steam build 25921972, Unity 2021.3.45f2. Di
 | RiskOfRain2.GameLibs | 1.5.0-r.1 | Publicized/stripped compile references |
 | UnityEngine.Modules | 2021.3.45 | Compile references matching observed runtime family |
 | R2API.RecalculateStats | 1.7.0, stats template only | Stat event; transitive GameLibs/MMHOOK versions recorded by NuGet lock |
+| Thunderstore minimums | bbepis-BepInExPack 5.4.2122, RiskofThunder-RoR2BepInExPack 1.50.1; stats adds R2API_RecalculateStats 1.7.0 and HookGenPatcher 1.2.9 | Written into every new mod's manifest |
 
 NuGet sources are nuget.org and the BepInEx feed (`https://nuget.bepinex.dev/v3/index.json`). References are exact ranges; transitive resolutions live in each mod's `src/packages.lock.json`. Do not replace these with floating versions. Use only the R2API modules a mod needs. Pinned runtime package IDs are in each mod's manifest; the two package/version namespaces are different.
 
@@ -32,7 +33,7 @@ After game/tool updates: run doctor, inspect relevant changed APIs, resolve and 
 
 `forge updates` reads official NuGet/PyPI/Thunderstore metadata without applying changes. Since 1.16.1 it also covers the pins `forge new` writes into every mod: the stats template's `R2API.RecalculateStats` NuGet reference and each scaffold Thunderstore dependency (`SCAFFOLD_DEPENDENCIES`/`STATS_DEPENDENCIES` in `ror2forge/core.py`). For those it checks that the pinned version is still served and reports the latest; a Thunderstore pin is a minimum, so `update_available` is information, not a reason to change it. It discovers the BepInEx PackageBaseAddress from the configured official service index, orders version lists numerically, retains GameLibs r.N revisions, and keeps Unity/BepInEx reference candidates in their pinned line/generation. Unknown or unsupported metadata stays unknown and exits nonzero. A newer candidate is not proof of game or editor compatibility.
 
-On 2026-11-15 the report covered eleven pins; all were current except `RiskofThunder-RoR2BepInExPack` (pin 1.49.0, latest 1.50.0), deliberately left as a minimum. The 2026-10-29 live audit found all six then-tracked pins current: ILSpy 11.2.0.10050, TCLI 0.2.4, MCP 2.3.0, BepInEx.Core 5.4.21, GameLibs 1.5.0-r.1 and Unity modules 2021.3.45. The current [R2Wiki Unity guidance](https://risk-of-thunder.github.io/R2Wiki/Mod-Creation/Unity-Version/) also agrees with the observed 2021.3.45f2 runtime. No pin was changed merely to increase a version number.
+On 2026-12-03 all eleven reported pins were current, after the scaffold's `RoR2BepInExPack` minimum moved to 1.50.1 with in-game load evidence (a scaffold-built survivor loaded, registered and spawned under 1.50.1 on build 26929763). On 2026-11-15 the report covered eleven pins; all were current except `RiskofThunder-RoR2BepInExPack` (pin 1.49.0, latest 1.50.0), deliberately left as a minimum. The 2026-10-29 live audit found all six then-tracked pins current: ILSpy 11.2.0.10050, TCLI 0.2.4, MCP 2.3.0, BepInEx.Core 5.4.21, GameLibs 1.5.0-r.1 and Unity modules 2021.3.45. The current [R2Wiki Unity guidance](https://risk-of-thunder.github.io/R2Wiki/Mod-Creation/Unity-Version/) also agrees with the observed 2021.3.45f2 runtime. No pin was changed merely to increase a version number.
 
 When the desired MCP pin changes, online setup downloads into a fresh staging cache and creates a hash lock before swapping the retained cache. Prior wheels/lock remain in tools/cache/backups; failed downloads or cache swaps preserve/restore them. A stale/missing offline lock fails before changing the working environment/tools. Healthy Python+pip is reused rather than recreating the environment. Pip's cache is scoped to tools/cache/pip. Pip installation itself is not a transaction for the entire environment; an installation failure can still require repair. Exact pin-changing download/failure cases are tested with fixtures rather than installing an unrequested SDK release.
 

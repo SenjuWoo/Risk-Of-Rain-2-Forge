@@ -33,7 +33,7 @@ PINS = {"BepInEx.Core": "5.4.21", "RiskOfRain2.GameLibs": "1.5.0-r.1",
         "UnityEngine.Modules": "2021.3.45"}
 # What `forge new` writes into every mod; `forge updates` reads the same names, so a pin cannot drift out of the
 # report. Thunderstore dependencies are minimums: managers already install that version or newer.
-SCAFFOLD_DEPENDENCIES = ("bbepis-BepInExPack-5.4.2122", "RiskofThunder-RoR2BepInExPack-1.49.0")
+SCAFFOLD_DEPENDENCIES = ("bbepis-BepInExPack-5.4.2122", "RiskofThunder-RoR2BepInExPack-1.50.1")
 STATS_REFERENCES = {"R2API.RecalculateStats": "1.7.0"}
 STATS_DEPENDENCIES = ("RiskofThunder-R2API_RecalculateStats-1.7.0", "RiskofThunder-HookGenPatcher-1.2.9")
 
@@ -61,7 +61,8 @@ def owned(path: Path) -> Path:
     """Resolve links before writing so a junction cannot redirect output to a profile."""
     resolved = path.resolve()
     if not resolved.is_relative_to(ROOT.resolve()) or resolved == ROOT.resolve():
-        raise ValueError(f"Output must remain inside the forge workspace: {path}")
+        raise ValueError(f"Output must remain inside the forge workspace: {path} "
+                         f"(accepted root: {ROOT.resolve()}; mods live in its projects/ folder)")
     return resolved
 
 
@@ -129,7 +130,9 @@ def discover() -> dict:
         game_candidates.append(steam / "steamapps/common/Risk of Rain 2")
     game = next((p.resolve() for p in game_candidates if (p / "Risk of Rain 2_Data/Managed/RoR2.dll").is_file()), None)
     if override and (game is None or game != Path(override).resolve()):
-        raise ValueError("Configured ROR2_GAME_DIR/game_dir does not contain the RoR2 managed assembly.")
+        raise ValueError(f"Configured ROR2_GAME_DIR/game_dir ({override}) does not contain the RoR2 managed assembly; "
+                         "point it at the folder that holds 'Risk of Rain 2_Data', e.g. "
+                         r"C:\Program Files (x86)\Steam\steamapps\common\Risk of Rain 2, or unset it to use Steam discovery.")
     manager_candidates = []
     manager_override = os.environ.get("ROR2_MODMAN_DIR") or settings.get("modman_dir")
     if manager_override:
@@ -152,11 +155,16 @@ def discover() -> dict:
                 profiles.append({"name": profile.name, "path": str(profile), "bepinex_core": (profile / "BepInEx/core/BepInEx.dll").is_file(),
                                  "log": str(profile / "BepInEx/LogOutput.log"), "package_manifests": manifests,
                                  "note": "Manifest presence is not proof a plugin is enabled or loaded."})
-    result = {"game_dir": str(game) if game else None, "profiles": profiles}
+    result = {"game_dir": str(game) if game else None, "profiles": profiles,
+              "game_searched": [str(p) for p in dict.fromkeys(game_candidates)]}
     if game:
         managed = game / "Risk of Rain 2_Data/Managed/RoR2.dll"
         globals_file = game / "Risk of Rain 2_Data/globalgamemanagers"
-        unity = re.search(rb"20[0-9]{2}\.[0-9]+\.[0-9]+[abfp][0-9]+", globals_file.read_bytes()[:1048576]) if globals_file.is_file() else None
+        head = b""
+        if globals_file.is_file():
+            with globals_file.open("rb") as stream:
+                head = stream.read(1048576)        # the version string sits in the header; never load the whole file
+        unity = re.search(rb"20[0-9]{2}\.[0-9]+\.[0-9]+[abfp][0-9]+", head)
         manifest = game.parent.parent / "appmanifest_632360.acf"
         build = re.search(r'"buildid"\s+"([0-9]+)"', manifest.read_text(encoding="utf-8", errors="replace")) if manifest.is_file() else None
         result.update({"steam_build": build.group(1) if build else None, "unity": unity.group().decode() if unity else None,
@@ -181,10 +189,44 @@ def wwise_status() -> dict:
             "note": None if matching else "No Wwise 2023.1 authoring install found; custom sound banks need it (account-gated download). See docs/AUDIO.md."}
 
 
+# `forge guide TOPIC` -> the document it returns. One table serves guide(), doctor's payload check and the
+# capability listing, so a topic cannot exist in one and be missing from another.
+GUIDE_TOPICS = {"overview": "AGENT_GUIDE.md", "code": "RECIPES.md", "content": "RECIPES.md", "assets": "RECIPES.md",
+                "networking": "RECIPES.md", "debugging": "RECIPES.md", "character": "CHARACTER_PIPELINE.md",
+                "audio": "AUDIO.md", "extraction": "EXTRACTION.md", "runtime": "RUNTIME.md",
+                "thunderstore": "THUNDERSTORE.md", "checklist": "SURVIVOR_CHECKLIST.md", "tasks": "TASKS.md",
+                "toolchain": "TOOLCHAIN.md"}
+TEMPLATES = ("plugin", "stats", "procedural")
+
+
+def payload_problems() -> list[dict]:
+    """The forge's own files: what a damaged checkout or a partial extraction is missing."""
+    root = Path(__file__).resolve().parents[1]
+    wanted = ["VERSION", "NuGet.Config", "forge.py", "ror2forge/r2api_ownership.json", "src/AsmRefs/AsmRefs.csproj",
+              "src/AsmRefs/Program.cs", *(f"templates/{name}.cs" for name in TEMPLATES),
+              *sorted({f"docs/{name}" for name in GUIDE_TOPICS.values()})]
+    problems = [{"check": "payload", "file": name, "cause": "missing from this checkout",
+                 "fix": "restore it with `git checkout -- <file>` or extract the release archive again"}
+                for name in wanted if not (root / name).is_file()]
+    version_file = root / "VERSION"
+    if version_file.is_file() and version_file.read_text(encoding="utf-8").strip() != __version__:
+        problems.append({"check": "payload", "file": "VERSION",
+                         "cause": f"VERSION says {version_file.read_text(encoding='utf-8').strip()} but the package is {__version__}",
+                         "fix": "make VERSION and ror2forge/__init__.py carry the same version"})
+    return problems
+
+
 def doctor() -> dict:
     from .toolchain import dotnet_env, tool_paths
     tools = tool_paths()
-    environment = discover()
+    discovery_problems = []
+    try:
+        environment = discover()
+    except ValueError as error:
+        # A wrong override is a named failure with its fix, not a traceback that hides the rest of the report.
+        environment = {"game_dir": None, "profiles": [], "game_searched": []}
+        discovery_problems.append({"check": "discovery", "file": "ROR2_GAME_DIR / forge.local.json", "cause": str(error),
+                                   "fix": "correct or unset ROR2_GAME_DIR (or game_dir in forge.local.json)", "blocking": True})
     missing = [name for name, path in tools.items() if not Path(path).is_file()]
     sdk = shutil.which("dotnet")
     sdk_versions = []
@@ -198,11 +240,36 @@ def doctor() -> dict:
             selected_sdk = selected.stdout.strip()
         else:
             sdk_error = (selected.stderr or selected.stdout).strip()[:1000] or "The .NET SDK could not be resolved from the forge root."
+    ready_for_build = selected_sdk is not None and int(selected_sdk.split(".")[0]) >= 8
+    # Three causes that fail for different reasons, each with its fix. Toolchain and payload decide the exit code;
+    # a machine without the game still builds and packages, so an absent game is reported, not failed.
+    toolchain = []
+    if not sdk:
+        toolchain.append({"check": "toolchain", "file": "dotnet", "cause": "no .NET SDK on PATH",
+                          "fix": "install the .NET 10 SDK (https://dotnet.microsoft.com/download), then run `forge setup`"})
+    elif not ready_for_build:
+        toolchain.append({"check": "toolchain", "file": "dotnet",
+                          "cause": sdk_error or f"selected .NET SDK {selected_sdk} is older than 8, which the templates need",
+                          "fix": "install the .NET 10 SDK, or fix the global.json that selects an unavailable one"})
+    if missing:
+        toolchain.append({"check": "toolchain", "file": ", ".join(missing), "cause": "pinned local tools are not installed",
+                          "fix": "run `forge setup` (needs the .NET 10 SDK; `forge setup --offline` reuses tools/cache)"})
+    if not environment.get("game_dir") and not discovery_problems:
+        discovery_problems.append({"check": "discovery", "file": "Risk of Rain 2", "blocking": False,
+                                   "cause": "no installed game found; builds and packaging work, `symbols`/`inspect` need --assembly",
+                                   "fix": "set ROR2_GAME_DIR to the folder that holds 'Risk of Rain 2_Data'",
+                                   "searched": environment.get("game_searched", [])})
+    payload = payload_problems()
+    failures = toolchain + payload + [problem for problem in discovery_problems if problem.get("blocking")]
     return {"forge": __version__, "python": os.sys.version.split()[0], "python_executable": os.sys.executable,
             "dotnet": sdk, "sdks": sdk_versions, "selected_sdk": selected_sdk, "sdk_error": sdk_error, "tools": tools, "missing_tools": missing, **environment,
-            "ready_for_build": selected_sdk is not None and int(selected_sdk.split(".")[0]) >= 8,
+            "ready_for_build": ready_for_build,
             "ready_for_inspection": "ilspycmd" not in missing and bool(environment.get("game_dir")),
             "wwise": wwise_status(),
+            "checks": {"toolchain": {"ok": not toolchain, "problems": toolchain},
+                       "discovery": {"ok": not discovery_problems, "problems": discovery_problems},
+                       "payload": {"ok": not payload, "problems": payload}},
+            "failures": failures, "valid": not failures,
             "runtime_verified": False, "setup_command": "forge setup" if missing else None}
 
 
@@ -220,10 +287,53 @@ def make_icon() -> bytes:
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 256, 256, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b"")
 
 
-def new_mod(name: str, author: str, template: str = "plugin", description: str = "A Risk of Rain 2 mod.") -> dict:
+def _git(folder: Path, *arguments: str) -> subprocess.CompletedProcess | None:
+    """Run git in one mod project; None when git is absent or does not answer. Never raises."""
+    try:
+        return subprocess.run(["git", "-C", str(folder), *arguments], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _git_start(folder: Path) -> str:
+    """Make a new mod its own repository with one first commit, so every later change has a history."""
+    if _git(folder, "init", "--quiet") is None:
+        return "skipped: git is not on PATH (run `git init` in the project when it is)"
+    _git(folder, "add", "--all")
+    commit = ["commit", "--quiet", "--message", "Scaffold from RoR2 Forge"]
+    done = _git(folder, *commit)
+    if done is None or done.returncode:
+        # No identity configured on this machine: commit under a local one rather than leave an empty repository.
+        done = _git(folder, "-c", "user.name=RoR2 Forge", "-c", "user.email=forge@localhost", *commit)
+    return "initialized" if done is not None and done.returncode == 0 else "initialized without a first commit"
+
+
+def _git_tag(folder: Path, version: str) -> dict:
+    """Tag a packaged release when the project is a clean repository; say why not otherwise."""
+    tag = f"v{version}"
+    if not (folder / ".git").exists():
+        return {"tag": None, "reason": "the project is not a Git repository"}
+    status = _git(folder, "status", "--porcelain")
+    if status is None or status.returncode:
+        return {"tag": None, "reason": "git did not answer for this project"}
+    if status.stdout.strip():
+        return {"tag": None, "reason": f"uncommitted changes; commit them, then `git tag {tag}`"}
+    existing = _git(folder, "tag", "--list", tag)
+    if existing is not None and existing.stdout.strip():
+        return {"tag": tag, "created": False}
+    made = _git(folder, "tag", tag)
+    if made is None or made.returncode:
+        return {"tag": None, "reason": "git refused the tag: " + ((made.stderr if made else "") or "no commit yet").strip()[:200]}
+    return {"tag": tag, "created": True}
+
+
+def new_mod(name: str, author: str, template: str = "plugin", description: str = "A Risk of Rain 2 mod.",
+            git: bool = False) -> dict:
+    """Write the project skeleton. `git=True` (what `forge new` passes unless --no-git) also makes it a repository."""
     safe_name(name)
     safe_name(author)
-    if template not in {"plugin", "stats", "procedural"}:
+    if template not in TEMPLATES:
         raise ValueError("Unknown template; use plugin, stats or procedural.")
     if not description or len(description) > 250:
         raise ValueError("Description must contain 1–250 characters.")
@@ -251,6 +361,9 @@ def new_mod(name: str, author: str, template: str = "plugin", description: str =
     <AssemblyName>{name}</AssemblyName>
     <RootNamespace>{name}</RootNamespace>
     <Deterministic>true</Deterministic>
+    <!-- The project is a Git repository; without this the SDK stamps the commit hash into the DLL, and the same
+         source would build to different bytes after every commit. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
   </PropertyGroup>
@@ -272,15 +385,22 @@ def new_mod(name: str, author: str, template: str = "plugin", description: str =
         (staging / "icon.png").write_bytes(make_icon())
         (staging / "STATE.md").write_text("# Mod state\n\nVersion: 1.0.0\nSource: src/\nGoal: edit this mod, build, inspect, package, then test in a separate profile.\nDone: scaffold only.\nNext: build and runtime test.\nRuntime: unverified.\n", encoding="utf-8")
         (staging / "CHANGELOG.md").write_text("# 1.0.0\n\nInitial local source; runtime test pending.\n", encoding="utf-8")
+        (staging / ".gitignore").write_text("build/\nsrc/bin/\nsrc/obj/\n", encoding="utf-8")
         staging.rename(destination)
     except BaseException:
         shutil.rmtree(staging)
         raise
-    return {"project": str(destination), "template": template, "next": f"forge build {name}", "runtime_verified": False}
+    return {"project": str(destination), "template": template, "next": f"forge build {name}",
+            "git": _git_start(destination) if git else "skipped: --no-git", "runtime_verified": False}
 
 
 def project_files(name: str) -> tuple[Path, Path, dict]:
     folder = project(name)
+    if not (folder / "forge.json").is_file():
+        root = ROOT / "projects"
+        existing = sorted(p.name for p in root.iterdir() if (p / "forge.json").is_file()) if root.is_dir() else []
+        raise ValueError(f"No forge project named {name} in {root} (existing: {', '.join(existing) or 'none'}); "
+                         f"create it with `forge new {name} --author Team`.")
     metadata = read_json(folder / "forge.json")
     if metadata.get("name") != name or metadata.get("schema") != 1:
         raise ValueError("Project metadata does not match its owned folder/schema.")
@@ -293,29 +413,39 @@ def project_files(name: str) -> tuple[Path, Path, dict]:
 # Root documentation is excluded by location. packages.lock.json is excluded because `dotnet restore`
 # writes it during the build; its content is still reported in the receipt via the SDK/lock info.
 ROOT_DOC_FILES = {"README.md", "STATE.md", "CHANGELOG.md", "icon.png", "manifest.json", "forge.json",
-                  "packages.lock.json"}
+                  "packages.lock.json", ".gitignore", "LICENSE", "LICENSE.txt", "LICENSE.md"}
+
+
+def _not_compiled(parts: tuple[str, ...]) -> bool:
+    """Folders the compiler never reads, by *location*: the project's own content/, build/ and .git, and MSBuild's
+    bin/obj beside the csproj. A folder that merely shares one of those names deeper in the tree (src/content/X.cs)
+    is compiled, and skipping it let an edit after the build ship a stale DLL as current."""
+    return parts[0] in {"content", "build", ".git", "bin", "obj"} or (parts[0] == "src" and len(parts) > 1 and parts[1] in {"bin", "obj"})
 
 
 def source_digest(folder: Path) -> str:
     """Digest of what the compiler reads: sources and build props, not docs or packaged assets.
 
     Root documentation is excluded by *location*; a same-named file under content/ is a runtime
-    asset and must change the digest when it changes.
+    asset and must change the digest when it changes. Paths enter the digest relative to the project (ancestor
+    build settings by their distance above it), so a moved or copied workspace keeps its receipts.
     """
     digest = hashlib.sha256()
-    paths = [p for p in folder.rglob("*") if p.is_file()
-             and p.name != "packages.lock.json"      # written by `dotnet restore`, not authored here
-             and not (p.parent == folder and p.name in ROOT_DOC_FILES)
-             and "content" not in p.relative_to(folder).parts
-             and not {"build", "bin", "obj", ".git"}.intersection(p.relative_to(folder).parts)]
-    for parent in (folder, *folder.parents):
-        paths.extend(parent / name for name in ("Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props", "NuGet.Config", "global.json") if (parent / name).is_file())
-    for path in paths:
-        if path.is_relative_to(folder):
-            owned(path)
-    for path in sorted(set(paths)):
-        digest.update(str(path).replace("\\", "/").encode())
-        digest.update(bytes.fromhex(sha256(path)))
+    entries = {}
+    for path in folder.rglob("*"):
+        parts = path.relative_to(folder).parts
+        if (not path.is_file() or path.name == "packages.lock.json"      # written by `dotnet restore`, not authored here
+                or (len(parts) == 1 and path.name in ROOT_DOC_FILES) or _not_compiled(parts)):
+            continue
+        owned(path)
+        entries["/".join(parts)] = path
+    for depth, parent in enumerate((folder, *folder.parents)):
+        for name in ("Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props", "NuGet.Config", "global.json"):
+            if (parent / name).is_file():
+                entries["../" * depth + name] = parent / name
+    for key in sorted(entries):
+        digest.update(key.encode())
+        digest.update(bytes.fromhex(sha256(entries[key])))
     return digest.hexdigest()
 
 
@@ -327,10 +457,10 @@ def package_digest(folder: Path) -> str:
     """
     digest = hashlib.sha256()
     names = {"manifest.json", "README.md", "icon.png", "LICENSE", "LICENSE.txt", "LICENSE.md"}
-    paths = [p for p in folder.rglob("*")
-             if p.is_file()
-             and not {"build", "bin", "obj", ".git"}.intersection(p.relative_to(folder).parts)
-             and (p.parent == folder and p.name in names or "content" in p.relative_to(folder).parts)]
+    # Exactly what `package` reads: the named root files and everything under the project's own content/.
+    content = folder / "content"
+    paths = [p for p in folder.iterdir() if p.is_file() and p.name in names]
+    paths += [p for p in content.rglob("*") if p.is_file()] if content.is_dir() else []
     for path in sorted(set(paths)):
         digest.update(str(path.relative_to(folder)).replace("\\", "/").encode())
         digest.update(bytes.fromhex(sha256(path)))
@@ -522,6 +652,8 @@ def layout_problems(names: list[str]) -> list[str]:
 def validate(archive: str | Path) -> dict:
     path = Path(archive).resolve()
     errors = []
+    if not path.is_file() or not zipfile.is_zipfile(path):
+        raise ValueError(f"Not a ZIP archive: {path}; pass the file `forge package NAME` reported as \"archive\".")
     with zipfile.ZipFile(path) as package:
         entries = package.infolist()
         names = [entry.filename for entry in entries]
@@ -1117,10 +1249,14 @@ def _ensure_reader() -> None:
         return
     if not shutil.which("dotnet"):
         raise ToolchainMissing("no .NET SDK on PATH")
+    from .toolchain import dotnet_env
     try:
+        # The forge's private dotnet environment, like every other build here: no first-run writes to the
+        # user's profile or PATH.
         built = subprocess.run(["dotnet", "build", str(ASMREFS_PROJECT), "-c", "Release",
                                 "-o", str(ASMREFS_DLL.parent), "-nologo", "-v", "q"],
-                               cwd=PACKAGE_ROOT, capture_output=True, text=True, timeout=300)
+                               cwd=PACKAGE_ROOT, capture_output=True, text=True, timeout=300,
+                               env=dotnet_env(PACKAGE_ROOT))
     except (OSError, subprocess.SubprocessError) as error:
         raise ToolchainMissing(f"cannot start dotnet: {error}") from error
     if built.returncode != 0 or not ASMREFS_DLL.is_file():
@@ -1139,13 +1275,20 @@ def assembly_refs(dll: str | Path) -> dict:
     if not dll.is_file():
         raise ValueError(f"no assembly at {dll}")
     _ensure_reader()
+    from .toolchain import dotnet_env
     try:
         run = subprocess.run(["dotnet", str(ASMREFS_DLL), str(dll)], cwd=PACKAGE_ROOT, capture_output=True,
-                             text=True, timeout=120)
+                             text=True, timeout=120, env=dotnet_env(PACKAGE_ROOT))
     except (OSError, subprocess.SubprocessError) as error:
         raise ToolchainMissing(f"cannot run the assembly reader: {error}") from error
+    if run.returncode in (2, 3):
+        # The reader ran and refused the file (2: not a file, 3: no CLI metadata): a defect in the input.
+        raise ValueError((run.stderr or run.stdout).strip()[:200] or "assembly reader refused the file")
     if run.returncode != 0:
-        raise ValueError((run.stderr or run.stdout).strip()[:200] or "assembly reader failed")
+        # Anything else is the host failing to start the reader (no matching runtime, a broken install).
+        # That says nothing about the mod, so it must not block packaging as an audit error.
+        raise ToolchainMissing("the assembly reader could not start: "
+                               + ((run.stderr or run.stdout).strip()[:200] or f"exit {run.returncode}"))
     payload = json.loads(run.stdout)
     payload["status"] = "ok"
     return payload
@@ -1276,7 +1419,29 @@ def plugin_version_declaration(source: str) -> re.Match:
     return declarations[0]
 
 
-def package_mod(name: str, skip_audit: bool = False) -> dict:
+def _version_tuple(text: str) -> tuple[int, ...]:
+    return tuple(map(int, text.split(".")))
+
+
+def prune_releases(author: str, name: str, current: str) -> list[str]:
+    """Keep this mod's current archive and the one before it (the rollback); delete older ones.
+
+    Every release used to stay in artifacts/ forever (nine and ten archives for two shipped survivors). Only this
+    mod's own `Author-Name-X.Y.Z.zip` files are candidates, and nothing newer than the current version is touched.
+    """
+    folder = ROOT / "artifacts"
+    pattern = re.compile(rf"{re.escape(author)}-{re.escape(name)}-((?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){{2}})\.zip\Z")
+    older = sorted(((_version_tuple(match.group(1)), path) for path in folder.glob(f"{author}-{name}-*.zip")
+                    if (match := pattern.fullmatch(path.name)) and _version_tuple(match.group(1)) < _version_tuple(current)),
+                   reverse=True)
+    removed = []
+    for _, path in older[1:]:
+        owned(path).unlink()
+        removed.append(path.name)
+    return sorted(removed)
+
+
+def package_mod(name: str, skip_audit: bool = False, keep_all: bool = False) -> dict:
     folder, csproj, metadata = project_files(name)
     safe_name(metadata["author"])
     if not VERSION.fullmatch(metadata["version"]):
@@ -1373,8 +1538,10 @@ def package_mod(name: str, skip_audit: bool = False) -> dict:
         os.replace(staging, output)
     finally:
         staging.unlink(missing_ok=True)
+    pruned = [] if keep_all else prune_releases(metadata["author"], name, metadata["version"])
     return {**result, "archive": str(output), "build_receipt": str(folder / "build/receipt.json"),
             "audit": {"errors": audit["errors"], "warnings": audit["warnings"], "skipped": skip_audit},
+            "pruned": pruned, "git": _git_tag(folder, metadata["version"]),
             "runtime_verified": False,
             "note": "A valid archive proves packaging only; it does not show that the mod loads or works in game.",
             "publish": "not requested"}
@@ -1750,7 +1917,10 @@ def logs(path: str | None = None, lines: int = 250) -> dict:
             raise ValueError("No BepInEx log exists yet; launch a test profile or pass --path.")
         selected = max(candidates, key=lambda item: (item.stat().st_mtime_ns, str(item)))
     if not _log_allowed(selected):
-        raise ValueError("Only discovered BepInEx logs and forge logs under artifacts/ or logs/ can be read.")
+        raise ValueError("Only discovered BepInEx logs and forge logs under artifacts/ or logs/ can be read. Accepted: "
+                         + "; ".join([f"*.log under {ROOT / name}" for name in LOG_ROOTS]
+                                     + [profile["log"] for profile in discover()["profiles"]])
+                         + ". Copy another log into artifacts/ first.")
     if selected.stat().st_size > 64 * 1024 * 1024:
         raise ValueError("Log is larger than 64 MiB; copy the tail you need instead.")
     with selected.open(encoding="utf-8-sig", errors="replace") as stream:
@@ -1767,16 +1937,23 @@ def lookup(namespace: str, name: str, version: str | None = None) -> dict:
         raise ValueError("Version must be three numeric components.")
     url = f"https://thunderstore.io/api/experimental/package/{namespace}/{name}/" + (f"{version}/" if version else "")
     request = urllib.request.Request(url, headers={"User-Agent": f"RoR2Forge/{__version__}", "Accept": "application/json"})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        payload = response.read(4 * 1024 * 1024 + 1)
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            payload = response.read(4 * 1024 * 1024 + 1)
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            raise ValueError(f"Thunderstore has no package {namespace}/{name}" + (f" version {version}" if version else "")
+                             + f" (HTTP 404 from {url}); team and package names are case-sensitive, "
+                             "e.g. `forge lookup RiskofThunder R2API_Items`.") from error
+        raise
     if len(payload) > 4 * 1024 * 1024:
         raise ValueError("Unexpectedly large package response.")
     return {"url": url, "metadata": json.loads(payload), "read_only": True}
 
 
 def guide(topic: str = "overview") -> dict:
-    mapping = {"overview": "AGENT_GUIDE.md", "code": "RECIPES.md", "content": "RECIPES.md", "assets": "RECIPES.md", "networking": "RECIPES.md", "debugging": "RECIPES.md", "character": "CHARACTER_PIPELINE.md", "audio": "AUDIO.md", "extraction": "EXTRACTION.md", "runtime": "RUNTIME.md", "thunderstore": "THUNDERSTORE.md", "checklist": "SURVIVOR_CHECKLIST.md", "tasks": "TASKS.md", "toolchain": "TOOLCHAIN.md"}
+    mapping = GUIDE_TOPICS
     if topic not in mapping:
-        raise ValueError(f"Unknown guide topic: {topic}")
+        raise ValueError(f"Unknown guide topic: {topic} (topics: {', '.join(mapping)})")
     path = ROOT / "docs" / mapping[topic]
     return {"topic": topic, "path": str(path), "text": path.read_text(encoding="utf-8")}

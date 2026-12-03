@@ -122,4 +122,12 @@ def bump(name: str, target: str) -> dict:
         if failed:
             raise RuntimeError(f"Version bump failed; rollback incomplete for {failed}. Recover originals from {backup}")
         raise
-    return {"project": str(folder), "from": current, "version": version, "backup": str(backup), "changed": [str(path.relative_to(folder)) for path in replacement], "warnings": warnings, "next": f"forge build {name} --locked", "runtime_verified": False}
+    # Keep this backup and the one before it; older transactions are only ever a second rollback nobody restores.
+    import shutil
+    earlier = sorted((entry for entry in backup_root.iterdir() if entry.is_dir() and entry != backup),
+                     key=lambda entry: entry.stat().st_mtime_ns, reverse=True)
+    pruned = []
+    for entry in earlier[1:]:
+        shutil.rmtree(_unlinked(entry))
+        pruned.append(entry.name)
+    return {"project": str(folder), "from": current, "version": version, "backup": str(backup), "changed": [str(path.relative_to(folder)) for path in replacement], "warnings": warnings, "pruned_backups": sorted(pruned), "next": f"forge build {name} --locked", "runtime_verified": False}

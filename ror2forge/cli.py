@@ -1,50 +1,101 @@
 """Small JSON CLI shared by human launchers and MCP tools.
 
-Failures return a nonzero exit and one JSON error on stderr; --debug adds a
-traceback on stderr. No command installs mods or publishes to a remote service.
+Every command prints one JSON object on stdout and leaves stderr empty. A failure prints one JSON error on stderr
+instead, with a working example of the right call; --debug adds a traceback. Exit codes: 0 done, 1 the operation
+failed or reported `valid`/`complete` false, 2 the command line itself was wrong. No command installs mods or
+publishes to a remote service.
+
+Operation modules are imported inside the branch that needs them: `--help` and usage errors never load the core.
 """
 import argparse
 import json
 import sys
-import traceback
 
-from . import core
+from . import __version__
+
+EXIT_CODES = {"0": "done", "1": "the operation failed, or reported valid/complete false",
+              "2": "the command line was wrong; the error carries usage and a working example"}
+
+# One working call per command. Shown in `capabilities` and attached to every error, so a failed call always
+# comes back with the right shape to copy.
+EXAMPLES = {
+    "plan": 'forge plan "add a lunar item that doubles attack speed"',
+    "doctor": "forge doctor",
+    "capabilities": "forge capabilities",
+    "verify": "forge verify --quick",
+    "updates": "forge updates",
+    "setup": "forge setup",
+    "new": "forge new MyMod --author MyTeam --template plugin",
+    "build": "forge build MyMod --locked",
+    "symbols": "forge symbols CharacterBody --limit 10",
+    "bump": "forge bump MyMod patch",
+    "inspect": "forge inspect RoR2.CharacterBody --member M:RoR2.CharacterBody.RecalculateStats",
+    "package": "forge package MyMod",
+    "validate": "forge validate artifacts/MyTeam-MyMod-1.0.0.zip",
+    "release-check": "forge release-check --mode prerelease",
+    "audit": "forge audit projects/MyMod",
+    "logs": "forge logs --lines 200",
+    "lookup": "forge lookup RiskofThunder R2API_Items",
+    "guide": "forge guide runtime",
+}
+
+
+class UsageError(Exception):
+    def __init__(self, message: str, usage: str, command: str | None):
+        super().__init__(message)
+        self.usage, self.command = usage, command
+
+
+class Parser(argparse.ArgumentParser):
+    """argparse that reports a bad command line as data instead of printing prose and exiting."""
+
+    def error(self, message):
+        words = self.prog.split()
+        raise UsageError(message, self.format_usage().strip(), words[-1] if len(words) > 1 else None)
 
 
 def parser() -> argparse.ArgumentParser:
-    result = argparse.ArgumentParser(description="Agent-first Risk of Rain 2 Forge; JSON output, local source only.")
+    result = Parser(prog="forge", description="Agent-first Risk of Rain 2 Forge; JSON output, local source only.")
     result.add_argument("--debug", action="store_true", help="Include a diagnostic traceback on stderr")
-    commands = result.add_subparsers(dest="command", required=True)
+    result.add_argument("--version", action="store_true", help="Print the forge version as JSON and exit")
+    commands = result.add_subparsers(dest="command")
     plan = commands.add_parser("plan", help="Classify a mod request and list only the guidance it needs")
     plan.add_argument("request", nargs="+", help="Plain-language description of the mod to build")
-    commands.add_parser("doctor", help="Discover game, profiles and installed tools without changing them")
+    commands.add_parser("doctor", help="Health by cause (toolchain, game discovery, own payload), each failure with its fix")
+    commands.add_parser("capabilities", help="Every command, argument, example, exit code and guide topic in this version")
+    verify = commands.add_parser("verify", help="Run every check and end with a failures list (check, file, cause)")
+    verify.add_argument("--quick", action="store_true",
+                        help="Seconds, for iterating: skips the unit tests and the real template builds, and says so")
     commands.add_parser("updates", help="Check official package feeds on demand without changing pins or installing updates")
     setup = commands.add_parser("setup", help="Install pinned tools locally, reusing existing Python/.NET")
-    setup.add_argument("--offline", action="store_true")
-    new = commands.add_parser("new", help="Create an owned mod in projects/NAME")
-    new.add_argument("name")
-    new.add_argument("--author", required=True)
+    setup.add_argument("--offline", action="store_true", help="Use only tools/cache; no network")
+    new = commands.add_parser("new", help="Create an owned mod in projects/NAME as its own Git repository")
+    new.add_argument("name", help="Letters, digits, underscores; starts with a letter")
+    new.add_argument("--author", required=True, help="Thunderstore team name")
     new.add_argument("--template", choices=["plugin", "stats", "procedural"], default="plugin")
     new.add_argument("--description", default="A Risk of Rain 2 mod.")
+    new.add_argument("--no-git", action="store_true", help="Do not create a Git repository for the project")
     build = commands.add_parser("build", help="Restore pinned references and compile; never deploy")
     build.add_argument("name")
     build.add_argument("--locked", action="store_true", help="Require an unchanged existing packages.lock.json")
     build.add_argument("--offline", action="store_true", help="Use only the locally restored NuGet package cache")
     symbols = commands.add_parser("symbols", help="Find exact type names without decompiling an entire assembly")
     symbols.add_argument("query")
-    symbols.add_argument("--assembly")
+    symbols.add_argument("--assembly", help="Path to a managed DLL (default: the installed RoR2.dll)")
     symbols.add_argument("--limit", type=int, default=20)
-    bump = commands.add_parser("bump", help="Back up and update a mod's version fields together")
+    bump = commands.add_parser("bump", help="Back up and update a mod's version fields together; keeps one rollback")
     bump.add_argument("name")
     bump.add_argument("target", help="patch, minor, major, or an explicit increasing X.Y.Z")
     inspect = commands.add_parser("inspect", help="Decompile one exact type with official ILSpy")
     inspect.add_argument("type_name")
-    inspect.add_argument("--assembly")
+    inspect.add_argument("--assembly", help="Path to a managed DLL (default: the installed RoR2.dll)")
     inspect.add_argument("--member", help="Decompile only this exact XML member ID/token to save context")
-    package = commands.add_parser("package", help="Package only this mod's own DLL and package metadata")
+    package = commands.add_parser("package", help="Package only this mod's own DLL and package metadata; keeps one rollback")
     package.add_argument("name")
     package.add_argument("--skip-audit", action="store_true",
                          help="Package even if the project audit reports blocking findings (recorded in the result)")
+    package.add_argument("--keep-all", action="store_true",
+                         help="Do not delete this mod's release archives older than the previous one")
     validate = commands.add_parser("validate", help="Inspect a Thunderstore ZIP without extracting it")
     validate.add_argument("archive")
     release = commands.add_parser("release-check", help="Compare VERSION, package version, changelog heading and HEAD tag")
@@ -54,7 +105,7 @@ def parser() -> argparse.ArgumentParser:
     release.add_argument("--require-verified", action="store_true",
                          help="Fail unless the tag, the published bytes and independent CI evidence all verify")
     audit = commands.add_parser("audit", help="Cross-check R2API usage and BepInDependency GUIDs against the manifest")
-    audit.add_argument("project")
+    audit.add_argument("project", help="Path to a mod directory (any layout, inside or outside projects/)")
     audit.add_argument("--findings-limit", type=int, default=12,
                        help="How many per-frame findings to return (default 12; the total is always reported)")
     logs = commands.add_parser("logs", help="Read and triage a profile log (latest log by default)")
@@ -69,49 +120,112 @@ def parser() -> argparse.ArgumentParser:
     return result
 
 
+def capabilities() -> dict:
+    """What this version can do, read from the parser that runs it: a listing that cannot drift from the code."""
+    from .core import GUIDE_TOPICS, TEMPLATES
+    actions = next(action for action in parser()._actions if isinstance(action, argparse._SubParsersAction))
+    summaries = {choice.dest: choice.help for choice in actions._choices_actions}
+    commands = {}
+    for name, sub in actions.choices.items():
+        arguments = []
+        for action in sub._actions:
+            if isinstance(action, argparse._HelpAction):
+                continue
+            entry = {"name": action.option_strings[0] if action.option_strings else action.dest,
+                     "required": action.required if action.option_strings else action.nargs not in ("?", "*")}
+            if action.choices:
+                entry["choices"] = list(action.choices)
+            if action.default not in (None, False) and action.default != argparse.SUPPRESS:
+                entry["default"] = action.default
+            if action.help:
+                entry["help"] = action.help
+            arguments.append(entry)
+        commands[name] = {"summary": summaries.get(name), "arguments": arguments, "example": EXAMPLES[name]}
+    return {"forge": __version__, "commands": commands, "exit_codes": EXIT_CODES,
+            "output": "one JSON object on stdout; on failure one JSON error on stderr",
+            "guide_topics": dict(GUIDE_TOPICS), "templates": list(TEMPLATES),
+            "mcp": "optional and off by default: forge_doctor, forge_new, forge_build, forge_inspect, forge_package, "
+                   "forge_validate, forge_logs, forge_lookup; every other command is CLI only",
+            "evidence_tiers": {"compile": "build", "package": "package + validate", "load": "not performed by the forge",
+                               "gameplay": "not performed by the forge", "multiplayer": "not performed by the forge"}}
+
+
+def _fail(payload: dict, code: int) -> int:
+    print(json.dumps(payload, ensure_ascii=True), file=sys.stderr)
+    return code
+
+
+def _run(args) -> dict:
+    command = args.command
+    if command == "plan":
+        from .tasks import plan
+        return plan(" ".join(args.request))
+    if command == "capabilities":
+        return capabilities()
+    if command == "setup":
+        from .toolchain import setup
+        return setup(offline=args.offline)
+    if command == "updates":
+        from .updates import check_updates
+        return check_updates()
+    if command == "verify":
+        from .verify import verify
+        return verify(quick=args.quick)
+    if command == "bump":
+        from .project_ops import bump
+        return bump(args.name, args.target)
+    from . import core
+    if command == "doctor":
+        return core.doctor()
+    if command == "new":
+        return core.new_mod(args.name, args.author, args.template, args.description, git=not args.no_git)
+    if command == "build":
+        return core.build(args.name, args.locked, args.offline)
+    if command == "inspect":
+        return core.inspect(args.type_name, args.assembly, args.member)
+    if command == "symbols":
+        return core.symbols(args.query, args.assembly, args.limit)
+    if command == "package":
+        return core.package_mod(args.name, skip_audit=args.skip_audit, keep_all=args.keep_all)
+    if command == "release-check":
+        return core.release_check(args.mode, args.assets, args.require_verified)
+    if command == "audit":
+        return core.audit_project(args.project, args.findings_limit)
+    if command == "validate":
+        return core.validate(args.archive)
+    if command == "logs":
+        return core.logs(args.path, args.lines)
+    if command == "lookup":
+        return core.lookup(args.namespace, args.name, args.version)
+    return core.guide(args.topic)
+
+
 def main(argv=None) -> int:
-    args = parser().parse_args(argv)
     try:
-        if args.command == "plan":
-            from .tasks import plan
-            value = plan(" ".join(args.request))
-        elif args.command == "setup":
-            from .toolchain import setup
-            value = setup(offline=args.offline)
-        elif args.command == "doctor":
-            value = core.doctor()
-        elif args.command == "updates":
-            from .updates import check_updates
-            value = check_updates()
-        elif args.command == "new":
-            value = core.new_mod(args.name, args.author, args.template, args.description)
-        elif args.command == "build":
-            value = core.build(args.name, args.locked, args.offline)
-        elif args.command == "inspect":
-            value = core.inspect(args.type_name, args.assembly, args.member)
-        elif args.command == "symbols":
-            value = core.symbols(args.query, args.assembly, args.limit)
-        elif args.command == "bump":
-            from .project_ops import bump
-            value = bump(args.name, args.target)
-        elif args.command == "package":
-            value = core.package_mod(args.name, skip_audit=args.skip_audit)
-        elif args.command == "release-check":
-            value = core.release_check(args.mode, args.assets, args.require_verified)
-        elif args.command == "audit":
-            value = core.audit_project(args.project, args.findings_limit)
-        elif args.command == "validate":
-            value = core.validate(args.archive)
-        elif args.command == "logs":
-            value = core.logs(args.path, args.lines)
-        elif args.command == "lookup":
-            value = core.lookup(args.namespace, args.name, args.version)
-        else:
-            value = core.guide(args.topic)
+        root = parser()
+        args, extra = root.parse_known_args(argv)
+        if extra:
+            # argparse reports leftovers from the root parser; answer with the usage of the command being called.
+            subparsers = next(a for a in root._actions if isinstance(a, argparse._SubParsersAction)).choices
+            raise UsageError(f"unrecognized arguments: {' '.join(extra)}",
+                             subparsers.get(args.command, root).format_usage().strip(), args.command)
+        if args.version:
+            print(json.dumps({"forge": __version__}))
+            return 0
+        if not args.command:
+            raise UsageError("a command is required", parser().format_usage().strip(), None)
+    except UsageError as error:
+        return _fail({"error": str(error), "command": error.command, "type": "UsageError", "usage": error.usage,
+                      "example": EXAMPLES.get(error.command, EXAMPLES["doctor"]),
+                      "help": f"forge {error.command} --help" if error.command else "forge capabilities"}, 2)
+    try:
+        value = _run(args)
         print(json.dumps(value, ensure_ascii=True))
         return 1 if value.get("valid") is False or value.get("complete") is False else 0
     except Exception as exc:
-        print(json.dumps({"error": str(exc), "command": args.command, "type": type(exc).__name__}), file=sys.stderr)
+        code = _fail({"error": str(exc), "command": args.command, "type": type(exc).__name__,
+                      "example": EXAMPLES[args.command], "help": f"forge {args.command} --help"}, 1)
         if args.debug:
+            import traceback
             traceback.print_exc(file=sys.stderr)
-        return 1
+        return code

@@ -1,34 +1,69 @@
-# Risk of Rain 2 Forge — verified handoff
+# Risk of Rain 2 Forge - state
 
-- Presentation pass (2026-11-25, docs only, VERSION unchanged at 1.16.1): README rebuilt to the fleet layout with `docs/presentation/` cover, social preview and three terminal shots from real `forge.cmd` runs (doctor/plan, symbols/lookup/updates, stats new/build/package/validate; demo project and ZIP deleted afterwards). Fixed README's false "no stable binary release" line, RELEASE_PROCESS's four-check merge rule (only `Windows tests and mod builds` is required now; `release-check` still reads all four) and its step-4 `git archive` command missing the eol overrides. Baseline 284 tests OK (2 skipped), alerts 0/0/0. CHANGELOG uses an `# Unreleased` heading, which `release-check` skips. GitHub social preview must be uploaded by hand from `docs/presentation/social-preview.png`.
-- Version: **1.16.1** (2026-11-15): `forge updates` now reports the scaffold's NuGet and Thunderstore pins (11 entries; live: RoR2BepInExPack 1.49.0 -> 1.50.0 available, kept as a minimum; the rest current). 284 tests. Released: [v1.16.1](https://github.com/SenjuWoo/Risk-Of-Rain-2-Forge/releases/tag/v1.16.1) from PR #51 squash commit `6c34f39`; four required checks green on it; source zip sha256 `4bd8b50faee6bb254043fd7d4a60675c632abc41eb9e54da8fbd95cd8809954b` (224,265 bytes, 91 entries), built twice identical; downloaded bytes matched and `release-check --require-verified` passed locally and in the published-release workflow; alerts 0/0/0. Evidence: artifacts/release-1.16.1/. Before that: **1.16.0** (2026-11-15, owner audit). Baseline before it: 1.15.7 green (237 tests, doctor OK, clean-copy setup/tests/ci_smoke/offline setup all exit 0, six pins current, 0/0/0 alerts). Fixed: false R2API Rulebook errors and nonexistent package names in audit messages; version check now follows `[BepInPlugin]` (no false errors from `ConfigVersion`, catches `PLUGIN_VERSION`/literal drift); audit picks a real package manifest and skips `BepInEx/plugins` and `references/`; `$@"..\"` lexer bug; tracebacks on malformed manifest/csproj/events.txt; `package` before `build`; release gate never read the `Analyze (...)` CodeQL runs and the published-release job passed with `release_verified: false` (now `--require-verified` + `checks: read`); two tests that skipped everywhere now run. Proof: 276 tests (2 skipped: file symlinks need admin on Windows); all four local survivors (Gnar, Kisame, Manaka, Ultron) audit with 0 errors; Gnar previously showed 13 false errors. Suspected, deliberately unchanged: `updates` does not track scaffold Thunderstore pins (RoR2BepInExPack 1.50.0 exists vs 1.49.0 minimum); asmrefs reader builds outside the private dotnet env; POSIX `safefs` path has no CI; `bump` re-serialises JSON. Released: [v1.16.0](https://github.com/SenjuWoo/Risk-Of-Rain-2-Forge/releases/tag/v1.16.0) from PR #49 squash commit `e34791d59e5915173b1df2fdca94ace731a95ebf`; all four required checks passed on that commit; CI ran 276 tests with 0 skipped. Source zip sha256 `2c8c6ea3adb8fcbecc02cab9b83e193230d4c2006a0196753985f47556209fd9` (219,973 bytes, 90 entries), built twice byte-identical; downloaded assets matched SHA256SUMS and `release-check --require-verified` passed locally and in the published-release workflow (first run with CI evidence `verified`). Post-release alerts 0/0/0. Evidence: artifacts/release-1.16.0/. Previous: **1.15.7** — toolchain environment no longer lets the .NET CLI add its private tools folder to the user PATH; `forge.cmd` pins delayed expansion off. Before that: **1.15.6** — docs-only audio update (WinMM route as four survivors ship it: mixer designs, pan, pause, footsteps, Unity AudioClip extraction; false audio lines removed; server-side skill buffs). Previous: **1.15.5** — docs-only Manaka lessons (wrong-prefab trap, encrypted bundles, jiggle, effects, packaging); previous: **1.15.4** — audit layout fixes (flat `assets/audio/events.txt`, qualified `R2API.Utils`, SFX volume read project-wide by convar name, once-guarded lookups) found on Gnar 1.3.3; `forge plan` (essential docs, actionable exclusions), per-frame audit findings with exact totals, compiled-assembly dependency audit, verified releases. 216 tests (3 skipped locally).
-- Goal: give any agent current tools, exact API inspection, tested templates and an efficient modding playbook.
-- User preference: CLI by default. MCP is optional, unregistered globally and never auto-started. No personal agent config/model choices changed.
-- Entry: `forge.cmd doctor`, `forge.cmd guide`, `AGENTS.md`. Source modules in ror2forge/, templates in templates/, reusable skill in skills/ror2-forge/.
-- Local tools: ILSpy 11.2.0.10050, TCLI 0.2.4, official MCP SDK 2.3.0. Shared Python 3.14.10/.NET SDK 10.0.403 reused. Receipts/hashes and offline tool caches in tools/.
-- Done: read-only Steam/profile discovery; guarded scaffolding; pinned/locked/offline compilation; selective type/member decompilation; log triage; live Thunderstore lookup; deterministic allowlisted DLL/assets packaging and ZIP validation; optional eight-tool MCP; agent code/content/asset/network/debugging recipes.
-- 1.0 baseline: 33 tests passed; real MCP initialize/list/resource/call/error flow; fresh offline tool provisioning; actual plugin/stats builds online and locked offline; deterministic packages; installed type/member inspection; live package lookup; C# keyword build; failed build persists diagnostics.
-- Evidence: VALIDATION.md and artifacts/{tests.stderr.txt,doctor-proof.json,plugin-build-proof.json,stats-build-proof.json,plugin-package-proof.json,stats-package-proof.json,inspect-member.json,lookup-proof.json,keyword-build.json,failed-build-proof.json,toolchain-offline-proof.json}.
-- Known-good examples: projects/ForgeSmoke and projects/ForgeStatsSmoke; ZIPs in artifacts/Local-ForgeSmoke-1.0.0.zip and artifacts/Local-ForgeStatsSmoke-1.0.0.zip. Temporary keyword/offline-test installations removed after saving proof.
-- Baseline: Steam build 25921972, Unity 2021.3.45f2, RoR2.dll SHA256 48f2758cccbe1a5efba88cffe0a68631953f489a71a92726572c15a4c57ff90c. Game/profile/save/reference folders were read only.
-- Warning: stats template's MMHOOK.RoR2 2026.10.8 declares .NET Framework assets; NuGet NU1701 remains visible in its log/receipt. Compilation succeeds; no runtime compatibility claim.
-- Remaining validation: no game/plugin load, gameplay/multiplayer/save session, or Unity editor asset import/bundle test. Optional Unity editor is not bundled. TCLI public binary redistribution permission is unverified (THIRD_PARTY.md); local use is the delivered scope.
-- Recovery: retain known-good ZIPs/receipts and locks. Run `forge.cmd setup --offline` to restore local tools and `forge.cmd build NAME --locked --offline` for cached references. Bump all version fields before different release bytes. One writer per mod.
-- Publication: https://github.com/SenjuWoo/Risk-Of-Rain-2-Forge is public, MIT and explicitly WIP. First pushed source commit 86d28d16ee14d1d41b462080eedc9b605e605234 passed clean Windows CI and CodeQL. Dependabot, code-scanning and secret-scanning alerts queried: 0/0/0. Secret scanning/push protection/private vulnerability reporting/dependency security updates verified enabled. Code quality is unavailable (404), left off.
-- 1.1 implementation: bounded `symbols` search, backed-up `bump` workflow and shared literal version preflight for bump/package. CLI-first; optional MCP stays at eight tools. Main protection requires PRs and all four checks, including administrators; force-push/deletion blocked.
-- 1.1 local proof: 55 tests pass, including rollback and declaration-format regressions. Real ILSpy inventory searched installed RoR2. Both compiled fixtures discover class/nested/interface/enum/struct/delegate symbols, bump to 1.0.1, reject stale packages, rebuild locked/offline and preserve old/new ZIPs. Evidence: artifacts/iteration-tests.stderr.txt, iteration-ci-smoke.stdout.txt and symbols-live-proof.json. First smoke fixtures preserved in artifacts/iteration-smoke-first/.
-- Integration complete: PR #2 merged as 28b917d6a8c611c5b7a94c825a12101990ebc2a3; its main CI and all three CodeQL checks passed. Subsequent Dependabot PR #1 changed only three pinned Actions; upstream ed005418fcb7f12f4928cf9512750cec83dc3de3 passed all four required checks and was synced locally.
-- Resume audit (2026-10-29): checkout was clean, retained 55-test/smoke evidence exists, and no implementation files changed since the verified feature merge. Open Dependabot/code-scanning/secret-scanning queries each returned zero. No duplicate local build/test run was needed. No stable release/tag, game launch or editor install.
-- 1.2 implementation: on-demand official-feed `updates` with explicit unknown failures and scoped Unity/BepInEx candidates; staged MCP cache refresh with preserved originals/rollback; healthy environments reused; doctor reports the selected SDK separately from inventory and permits game-free template builds. Optional MCP remains unchanged/off by default.
-- 1.2 verification: 80 tests pass, live updates reports all six tracked pins current, and real offline setup succeeds without recreating Python. Review's unavailable-global.json SDK false-positive was fixed and covered. Evidence: artifacts/health-tests.*, health-updates-live.json, health-offline-setup.json and health-doctor-live.json. Pins intentionally unchanged.
-- 1.2 integration complete: [PR #4](https://github.com/SenjuWoo/Risk-Of-Rain-2-Forge/pull/4) merged as `a34509fe28866f873c7169c1b32c2c21d0d4437a`. Windows tests/mod builds and all three required CodeQL checks passed on both the PR head and that exact main commit. Post-merge Dependabot/code-scanning/secret-scanning queries returned 0/0/0. Main protection remains enabled, including administrators; local main was synced. No stable release/tag, game launch or editor install.
-- Resume proof (2026-10-29): reviewed the current diff and retained health evidence; implementation/test file modification times precede the passing 80-test run. VERSION and package version both report 1.2.0. No duplicate local tests, builds or research were needed. Implementation and integration are complete; the separately scoped runtime/editor gaps and next expansion priorities remain below. [Actions history](https://github.com/SenjuWoo/Risk-Of-Rain-2-Forge/actions) retains per-commit integration evidence.
-- Next expansion priorities: recorded runtime/host-client proof, verified item/content templates, and a matching Unity asset project (docs/ROADMAP.md). Complex custom version syntax still uses the documented restricted preflight. Pip install is not a full environment transaction; cache download/swap failures are covered separately.
-- 1.3 implementation (2026-10-30): `docs/CHARACTER_PIPELINE.md` records the survivor route proven on Gnar 1.0.0 (League of Legends → RoR2, 44 skins, 45.9 MB package, no Unity editor): extraction → conversion → baked runtime packs → body/hurtbox/camera/death/skills/skins/SurvivorDef, plus measured engine facts and a symptom→cause→fix table. Reachable as `forge guide character`; recipes, agent guide, README, roadmap and skill route to it. A regression test now asserts every guide topic resolves to an existing document.
-- 1.3 evidence: 82 tests pass (80 prior + guide-topic and version-consistency regressions). At 1.3 voice lines were WIP: the game's Unity audio subsystem is disabled and the engine is Wwise 2023.1 only. Superseded from 1.4: `docs/AUDIO.md` Route B (WinMM) plays custom sound without a bank, and Gnar, Ultron, Kisame and Manaka all use it.
-- Stable release published (2026-10-30): [v1.3.0](https://github.com/SenjuWoo/Risk-Of-Rain-2-Forge/releases/tag/v1.3.0) — first non-prerelease channel, annotated tag at green commit `53d8c5ccdfd2e219688f287782f4dc03bb11cac3`. Assets: source ZIP (96,266 bytes, sha256 `7761ff6cc42e9eaa5022779e1380f156071d2af9370ee045cd2e9fe48162a1e3`), BUILD-RECEIPT.json and SHA256SUMS. Two `git archive` outputs were byte-identical, 49/49 tracked files with valid CRCs, and the extracted kit's launcher, `doctor` (reports 1.3.0), `guide character` and pinned-tool `setup` were exercised. Template build/package smoke passed in CI on that exact commit; the local re-run was blocked at publication time because `nuget.bepinex.dev` refused connections from this machine while nuget.org answered normally. All three assets were downloaded back and matched by size and SHA-256; tag target verified. Post-release Dependabot/code-scanning/secret-scanning queries: 0/0/0. Evidence: artifacts/release-1.3.0/.
-- Version drift fixed before release: `doctor` reported 1.2.0 for the 1.3.0 kit because `ror2forge.__version__` (not the `VERSION` file) is the reported value. PR #8 aligned them and added a test that locks the two together.
-- Initial release published (2026-10-29): [v1.2.0 WIP prerelease](https://github.com/SenjuWoo/Risk-Of-Rain-2-Forge/releases/tag/v1.2.0), annotated tag at green commit `93dbf201525d9089bfd498c3e9cec379f4345cab`. Assets: source-kit ZIP, SHA256SUMS and BUILD-RECEIPT.json. The release remains a source kit with local pinned tool provisioning; no third-party binaries or private caches were redistributed.
-- Release proof: two clean `git archive` outputs were identical; ZIP CRCs and all 48 tracked files verified. Extracted launchers/help/guide/doctor, fresh setup and both full template smoke workflows passed. Every published asset was downloaded and matched for nonzero size and SHA-256; remote tag target verified. ZIP SHA-256: `181c8e565ce2adca60315bc534f1ad7f57f9c4c744edfd232ae755ee1dcd103a`. Local evidence: artifacts/initial-release/{archive-validation.json,extracted-*.json*,extracted-smoke.*,publication-proof.json,build-a/,downloaded/}. Published BUILD-RECEIPT.json retains portable evidence without local paths. Original runtime/editor gaps remain; no code or dependency changes were needed for release.
-- 1.4 through 1.7 shipped after this file's last full rewrite: install-layout validation, the audio route, project audit, the procedural template, and `docs/EXTRACTION.md`. Their changelogs are the record. This file's older "voice lines remain WIP" line is the 1.3.0 state, not the current one.
-- 1.8 implementation (2026-11-01): `docs/RUNTIME.md` and `docs/THUNDERSTORE.md` record what the played Ultron survivor added on top of the Gnar pipeline. `forge guide runtime` and `forge guide thunderstore`. Template dependency pins were not changed. The skill, agent guide and character pipeline now route to both docs.
+History lives in `CHANGELOG.md` and `VALIDATION.md`; policy in `DECISIONS.md`; the task table in `PLAN.md`.
+
+- **Goal:** give any agent current tools, exact API inspection, tested templates and an efficient modding playbook
+  for Risk of Rain 2, CLI first.
+- **Version:** 1.17.0 (2026-12-03), owner upgrade. Last released: see NEXT ACTION. Rollback: v1.16.1.
+- **NEXT ACTION:** release 1.17.0 through `RELEASE_PROCESS.md` (PLAN.md row F17), then the owner decides the
+  workspace cleanup in row F16.
+
+## Run it
+
+| What | Command |
+|---|---|
+| Health, by cause, with fixes | `forge.cmd doctor` |
+| What this version can do | `forge.cmd capabilities` |
+| Gate while iterating (under 1 s) | `forge.cmd verify --quick` |
+| Full gate (tests + real builds, about 1 min) | `forge.cmd verify` |
+| First-time or repair setup | `forge.cmd setup` (`--offline` reuses `tools/cache`) |
+| Dependency drift, read-only | `forge.cmd updates` |
+
+Logs: `artifacts/verify/tests.log` and `smoke.log` from the gate; each mod's `build/build.log` and
+`build/receipt.json`; the toolchain receipt in `tools/toolchain-receipt.json`. Release evidence:
+`artifacts/release-<version>/`.
+
+## Done
+
+- JSON CLI (18 commands), optional eight-tool MCP adapter (off by default), router skill in `skills/ror2-forge/`.
+- Pinned local tools (ilspycmd 11.2.0.10050, tcli 0.2.4, MCP SDK 2.3.0), offline caches, three templates
+  (plugin, stats, procedural) with NuGet locks and locked/offline rebuilds.
+- Exact type and member inspection of installed assemblies, read-only game and profile discovery, log triage,
+  project audit (R2API modules, GUIDs, compiled references, version fields, audio events, survivor gaps),
+  deterministic guarded packaging and ZIP validation, version bump with rollback.
+- Survivor playbooks from four shipped characters (`docs/CHARACTER_PIPELINE.md`, `RUNTIME.md`, `AUDIO.md`,
+  `EXTRACTION.md`, `THUNDERSTORE.md`, `SURVIVOR_CHECKLIST.md`), routed by `forge plan`.
+- Reproducible source-kit releases verified after publication (`release-check --require-verified`).
+
+## Measured (2026-12-03, this machine)
+
+| Measure | 1.16.1 | 1.17.0 |
+|---|---|---|
+| Unit tests | 284, 13 s warm | 305, 13 s warm |
+| Full gate | tests + smoke by hand, smoke failed on a second run | `forge verify` 45-54 s, repeatable |
+| `forge.cmd --help` | 546 ms | 118 ms |
+| `forge.cmd doctor` | 602 ms | 291 ms |
+| Quick gate | none | `verify --quick` 0.3 s |
+| Bytes an agent is told to read before starting | 29,029 | 6,180 (AGENTS + CLAUDE + SKILL; guides load on demand) |
+
+## Evidence tiers
+
+- Compile and package: exercised on every push by `forge verify` for all three templates.
+- Load: one scaffold-built survivor loaded, registered and spawned in game under RoR2BepInExPack 1.50.1 on Steam
+  build 26929763 (single player, a heavily modded profile). The forge itself never launches the game.
+- Gameplay, multiplayer and save compatibility of the templates: not exercised.
+
+## Open
+
+- Host/client proof for the templates and the survivor route; item/content templates; a matching-Unity asset
+  project (`docs/ROADMAP.md`).
+- The stats template's MMHOOK.RoR2 package declares .NET Framework assets, so NuGet reports NU1701. It compiles;
+  no runtime claim is made.
+- `bump` handles only the generated literal `PluginVersion` form and refuses raw C# strings.
+- The POSIX path of `safefs` has no CI; the forge is Windows first.
+- Installed game facts observed here: Steam build 26929763, Unity 2021.3.45f2. Re-run `doctor` after a game patch.
+
+## Publication
+
+Public MIT repository `SenjuWoo/Risk-Of-Rain-2-Forge`; protected `main` (pull requests, required check
+`Windows tests and mod builds`, administrators included). Releases are source kits; no binaries are published.
