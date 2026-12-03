@@ -202,7 +202,13 @@ def _run(args) -> dict:
 
 def main(argv=None) -> int:
     try:
-        args = parser().parse_args(argv)
+        root = parser()
+        args, extra = root.parse_known_args(argv)
+        if extra:
+            # argparse reports leftovers from the root parser; answer with the usage of the command being called.
+            subparsers = next(a for a in root._actions if isinstance(a, argparse._SubParsersAction)).choices
+            raise UsageError(f"unrecognized arguments: {' '.join(extra)}",
+                             subparsers.get(args.command, root).format_usage().strip(), args.command)
         if args.version:
             print(json.dumps({"forge": __version__}))
             return 0

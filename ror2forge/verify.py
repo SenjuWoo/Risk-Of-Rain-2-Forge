@@ -19,7 +19,24 @@ from .toolchain import tool_paths
 ROOT = Path(__file__).resolve().parents[1]
 # Documents an agent reads for command names. A command written there that the parser does not have is a lie.
 COMMAND_DOCS = ("README.md", "AGENTS.md", "docs/AGENT_GUIDE.md", "skills/ror2-forge/SKILL.md", "RELEASE_PROCESS.md")
-_COMMAND_MENTION = re.compile(r"`(?:\.\\|\./)?forge(?:\.cmd|\.py)? ([a-z][a-z-]+)\b")
+# A call is `forge`, `forge.cmd` or `forge.py` (after any launcher or path), global flags, then a command word.
+# It is looked for inside inline code spans and fenced blocks only, so prose about "the forge" never matches.
+_CALL = re.compile(r"(?:^|[\s\\/])forge(?:\.cmd|\.py)?((?:\s+--[a-z-]+)*)\s+([a-z][a-z-]*)(?=\s|$)([^|;&\n]*)")
+_FLAG = re.compile(r"(?<![\w-])--[a-z][a-z-]*")
+_GLOBAL_FLAGS = {"--debug", "--version", "--help"}
+
+
+def _code_snippets(text: str) -> list[str]:
+    """Every fenced-block line and every inline code span of a Markdown document."""
+    snippets, fenced = [], False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        elif fenced:
+            snippets.append(line)
+        else:
+            snippets.extend(re.findall(r"`([^`\n]+)`", line))
+    return snippets
 
 
 def _failure(check: str, file: str, cause: str, **extra) -> dict:
@@ -48,20 +65,29 @@ def check_compile() -> list[dict]:
 
 
 def check_docs() -> list[dict]:
-    """Commands and guide topics named in the documents must exist in this version's parser."""
+    """Commands, their flags and guide topics written in the documents must exist in this version's parser."""
     from .cli import capabilities
     known = capabilities()
+    flags = {name: {argument["name"] for argument in entry["arguments"]} | _GLOBAL_FLAGS
+             for name, entry in known["commands"].items()}
     failures = []
     for name in COMMAND_DOCS:
         path = ROOT / name
         if not path.is_file():
             failures.append(_failure("docs", name, "document is missing"))
             continue
-        text = path.read_text(encoding="utf-8")
-        for command in sorted(set(_COMMAND_MENTION.findall(text)) - set(known["commands"])):
-            failures.append(_failure("docs", name, f"mentions `forge {command}`, which this version does not have"))
-        for topic in sorted(set(re.findall(r"`forge(?:\.cmd)? guide ([a-z]+)`", text)) - set(known["guide_topics"])):
-            failures.append(_failure("docs", name, f"mentions guide topic `{topic}`, which does not exist"))
+        found = set()
+        for snippet in _code_snippets(path.read_text(encoding="utf-8")):
+            for leading, command, rest in _CALL.findall(snippet):
+                if command not in flags:
+                    found.add(f"mentions `forge {command}`, which this version does not have")
+                    continue
+                for flag in sorted(set(_FLAG.findall(leading + rest)) - flags[command]):
+                    found.add(f"mentions `forge {command} {flag}`; that command has no such flag")
+                topic = re.match(r"\s+([a-z][a-z-]*)", rest) if command == "guide" else None
+                if topic and topic.group(1) not in known["guide_topics"]:
+                    found.add(f"mentions guide topic `{topic.group(1)}`, which does not exist")
+        failures.extend(_failure("docs", name, cause) for cause in sorted(found))
     return failures
 
 

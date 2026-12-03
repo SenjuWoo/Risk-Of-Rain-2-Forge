@@ -114,7 +114,7 @@ class DoctorTests(unittest.TestCase):
 class CliContractTests(unittest.TestCase):
     def test_usage_errors_are_json_with_usage_and_a_working_example(self):
         for argv, command in ((["nosuchcommand"], None), (["inspect"], "inspect"), ([], None),
-                              (["new", "Mod"], "new"), (["build", "Mod", "--bogus"], None)):
+                              (["new", "Mod"], "new"), (["build", "Mod", "--bogus"], "build")):
             code, out, err = run_cli(*argv)
             error = json.loads(err)
             self.assertEqual((code, out, error["type"]), (2, "", "UsageError"), argv)
@@ -181,12 +181,13 @@ class PruneTests(Workspace):
         artifacts = self.root / "artifacts"
         artifacts.mkdir()
         for name in ("Team-Mod-1.0.0.zip", "Team-Mod-1.2.0.zip", "Team-Mod-1.10.0.zip", "Team-Mod-2.0.0.zip",
-                     "Team-Mod-3.0.0.zip", "Team-ModExtra-1.0.0.zip", "Other-Mod-1.0.0.zip", "Team-Mod-notes.zip"):
+                     "Team-Mod-3.0.0.zip", "Team-ModExtra-1.0.0.zip", "Other-Mod-1.0.0.zip", "Team-Mod-notes.zip",
+                     "Team-Mod-01.0.0.zip"):                               # not a version this forge writes: kept
             (artifacts / name).write_bytes(b"x")
         removed = core.prune_releases("Team", "Mod", "2.0.0")
         self.assertEqual(removed, ["Team-Mod-1.0.0.zip", "Team-Mod-1.2.0.zip"])       # 1.10.0 is the rollback, not 1.2.0
         self.assertEqual(sorted(path.name for path in artifacts.iterdir()),
-                         ["Other-Mod-1.0.0.zip", "Team-Mod-1.10.0.zip", "Team-Mod-2.0.0.zip", "Team-Mod-3.0.0.zip",
+                         ["Other-Mod-1.0.0.zip", "Team-Mod-01.0.0.zip", "Team-Mod-1.10.0.zip", "Team-Mod-2.0.0.zip", "Team-Mod-3.0.0.zip",
                           "Team-Mod-notes.zip", "Team-ModExtra-1.0.0.zip"])
 
     def test_bump_keeps_the_newest_backup_and_one_before_it(self):
@@ -231,12 +232,16 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual([entry["check"] for entry in report["checks"]], ["version", "payload", "compile", "docs", "companion"])
 
     def test_a_document_naming_a_command_that_does_not_exist_is_a_failure(self):
-        text = "Run `forge.cmd doctor`, then `forge teleport MyMod` and `forge guide nowhere`."
+        text = ("Run `forge.cmd doctor`, then `forge teleport MyMod` and `forge guide nowhere`. The forge itself is prose.\n"
+                "`forge setup --nope` and `forge build X --locked` and `forge --debug verify --quick`\n"
+                "```powershell\n.\\forge.cmd warp MyMod\n.venv/Scripts/python.exe forge.py blink X\n"
+                "python forge.py package MyMod --keep-all | more --paging\n```\n")
         with mock.patch.object(pathlib.Path, "read_text", return_value=text):
             causes = [failure["cause"] for failure in verify.check_docs()]
-        self.assertTrue(any("forge teleport" in cause for cause in causes), causes)
-        self.assertTrue(any("nowhere" in cause for cause in causes), causes)
-        self.assertFalse(any("forge doctor" in cause for cause in causes), causes)
+        for expected in ("forge teleport", "nowhere", "forge setup --nope", "forge warp", "forge blink"):
+            self.assertTrue(any(expected in cause for cause in causes), (expected, causes))
+        for clean in ("forge doctor", "itself", "--locked", "--keep-all", "--paging", "--quick", "--debug"):
+            self.assertFalse(any(clean in cause for cause in causes), (clean, causes))
 
     def test_test_failures_are_reported_as_check_file_cause(self):
         output = ("=" * 70 + "\nFAIL: test_x (test_core.CoreTests.test_x)\n" + "-" * 70 +

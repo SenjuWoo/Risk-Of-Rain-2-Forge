@@ -2,7 +2,7 @@
 
 To make a mod, this file is enough to start: the commands below return everything else on demand (`forge guide` prints the full modding loop from `docs/AGENT_GUIDE.md`). To work on the forge itself, read `STATE.md`, `DECISIONS.md` and `PLAN.md` first; `WORKSPACE_OWNERSHIP.md` records what this root owns.
 
-The default interface is `forge.cmd` (Windows), or `python forge.py` with Python 3.11+. Every command prints one JSON object on stdout; a failure prints one JSON error on stderr with a working example. Exit 0 done, 1 failed, 2 wrong command line. No MCP is required or started automatically. The optional stdio adapter is explicitly opt-in, belongs only to an RoR2 task, and must never be registered globally by default.
+The default interface is `forge.cmd` (Windows), or `python forge.py` with Python 3.11+. Every command prints one JSON object on stdout; a failure prints one JSON error on stderr with a working example. Exit 0 done, 1 failed, 2 wrong command line. `forge.cmd` is a batch file, so `cmd` interprets `&`, `%`, `^` and `|` inside arguments before the forge sees them: for such an argument call `python forge.py` (or `forge.ps1`) directly. No MCP is required or started automatically. The optional stdio adapter is explicitly opt-in, belongs only to an RoR2 task, and must never be registered globally by default.
 
 - `forge doctor` first: toolchain, game discovery and the forge's own payload, each failure with its fix. `forge capabilities` lists every command, argument and example in this version; use it rather than a remembered syntax.
 - `forge plan "<request>"` picks the route, returns the documents that matter and the frameworks that actually apply, and lists what to avoid (`docs/TASKS.md`).

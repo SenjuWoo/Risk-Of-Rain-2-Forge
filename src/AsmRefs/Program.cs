@@ -16,7 +16,8 @@ if (args.Length != 1 || !File.Exists(args[0]))
 // Any other nonzero exit means the host could not run this program at all, which says nothing about the file.
 using var stream = File.OpenRead(args[0]);
 using var pe = new PEReader(stream);
-MetadataReader reader;
+string name, version;
+var references = new List<object>();
 try
 {
     if (!pe.HasMetadata)
@@ -24,25 +25,23 @@ try
         Console.Error.WriteLine("not a managed assembly");
         return 3;
     }
-    reader = pe.GetMetadataReader();
+    // Metadata is read lazily: a damaged heap or table only fails when the string or row is fetched, so the
+    // whole read sits inside the catch, not just the header.
+    MetadataReader reader = pe.GetMetadataReader();
+    name = reader.IsAssembly ? reader.GetString(reader.GetAssemblyDefinition().Name) : "";
+    version = reader.IsAssembly ? reader.GetAssemblyDefinition().Version.ToString() : "";
+    foreach (AssemblyReferenceHandle handle in reader.AssemblyReferences)
+    {
+        AssemblyReference reference = reader.GetAssemblyReference(handle);
+        references.Add(new { name = reader.GetString(reference.Name), version = reference.Version.ToString() });
+    }
 }
-catch (BadImageFormatException error)
+catch (Exception error) when (error is BadImageFormatException or InvalidOperationException
+                              or ArgumentException or IOException)
 {
     // A truncated or corrupt image is a refusal of the file, not a crash of the reader.
     Console.Error.WriteLine($"not a managed assembly: {error.Message}");
     return 3;
-}
-
-string name = reader.IsAssembly ? reader.GetString(reader.GetAssemblyDefinition().Name) : "";
-var version = reader.IsAssembly
-    ? reader.GetAssemblyDefinition().Version.ToString()
-    : "";
-
-var references = new List<object>();
-foreach (AssemblyReferenceHandle handle in reader.AssemblyReferences)
-{
-    AssemblyReference reference = reader.GetAssemblyReference(handle);
-    references.Add(new { name = reader.GetString(reference.Name), version = reference.Version.ToString() });
 }
 
 Console.WriteLine(JsonSerializer.Serialize(new { assembly = name, version, references }));

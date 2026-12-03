@@ -27,7 +27,7 @@ defects below were found by reading every module and reproducing each one before
 **New**
 
 - `forge verify [--quick]`: one gate for the forge itself. Version labels, own payload, syntax, documents checked
-  against the parser, the bundle manifest, the unit tests and the real template builds; it ends with a `failures`
+  against the parser (commands, flags and guide topics in code spans and fenced blocks), the bundle manifest, the unit tests and the real template builds; it ends with a `failures`
   list of `{check, file, cause}` and writes full logs to `artifacts/verify/`. `--quick` runs in under a second and
   lists what it skipped. CI now runs this command instead of a hand-kept list of steps.
 - `forge capabilities`: every command, argument, default, example, exit code, guide topic and template, generated

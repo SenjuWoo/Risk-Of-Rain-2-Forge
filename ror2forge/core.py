@@ -1430,7 +1430,7 @@ def prune_releases(author: str, name: str, current: str) -> list[str]:
     mod's own `Author-Name-X.Y.Z.zip` files are candidates, and nothing newer than the current version is touched.
     """
     folder = ROOT / "artifacts"
-    pattern = re.compile(rf"{re.escape(author)}-{re.escape(name)}-(\d+\.\d+\.\d+)\.zip\Z")
+    pattern = re.compile(rf"{re.escape(author)}-{re.escape(name)}-((?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){{2}})\.zip\Z")
     older = sorted(((_version_tuple(match.group(1)), path) for path in folder.glob(f"{author}-{name}-*.zip")
                     if (match := pattern.fullmatch(path.name)) and _version_tuple(match.group(1)) < _version_tuple(current)),
                    reverse=True)

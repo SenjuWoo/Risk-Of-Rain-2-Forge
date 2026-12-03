@@ -35,7 +35,7 @@ CLI is the default. No MCP is globally registered or automatically launched.
 - **A survivor playbook proven on real ports.** The [character pipeline](docs/CHARACTER_PIPELINE.md) takes another game's character to a playable survivor with skins, without a Unity editor.
 - **JSON everywhere.** Every command prints one JSON object; errors exit nonzero. Built for scripts and agents.
 
-![Terminal: forge doctor reports forge 1.16.1, .NET SDK 11.0.100, no missing tools, Steam build 25921972, Unity 2021.3.45f2, the RoR2.dll SHA-256, ready for build and inspection, Wwise 2023.1 not installed and runtime_verified false; forge plan for a new survivor with four skills returns the survivor category, required R2API ContentManagement, Skins and Prefab modules and four survivor checks](docs/presentation/screenshot-doctor-plan.png)
+![Terminal: forge doctor reports the forge version, the selected .NET SDK, no missing tools, the Steam build and Unity version, the RoR2.dll SHA-256, ready for build and inspection, Wwise 2023.1 not installed and runtime_verified false; forge plan for a new survivor with four skills returns the survivor category, required R2API ContentManagement, Skins and Prefab modules and four survivor checks](docs/presentation/screenshot-doctor-plan.png)
 
 ## Install
 
