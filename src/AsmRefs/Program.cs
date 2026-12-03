@@ -12,15 +12,27 @@ if (args.Length != 1 || !File.Exists(args[0]))
     return 2;
 }
 
+// Exit codes are the contract with the forge: 2 no such file, 3 the file is not a readable managed assembly.
+// Any other nonzero exit means the host could not run this program at all, which says nothing about the file.
 using var stream = File.OpenRead(args[0]);
 using var pe = new PEReader(stream);
-if (!pe.HasMetadata)
+MetadataReader reader;
+try
 {
-    Console.Error.WriteLine("not a managed assembly");
+    if (!pe.HasMetadata)
+    {
+        Console.Error.WriteLine("not a managed assembly");
+        return 3;
+    }
+    reader = pe.GetMetadataReader();
+}
+catch (BadImageFormatException error)
+{
+    // A truncated or corrupt image is a refusal of the file, not a crash of the reader.
+    Console.Error.WriteLine($"not a managed assembly: {error.Message}");
     return 3;
 }
 
-MetadataReader reader = pe.GetMetadataReader();
 string name = reader.IsAssembly ? reader.GetString(reader.GetAssemblyDefinition().Name) : "";
 var version = reader.IsAssembly
     ? reader.GetAssemblyDefinition().Version.ToString()

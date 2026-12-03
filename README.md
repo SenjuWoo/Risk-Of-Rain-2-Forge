@@ -92,24 +92,29 @@ not proof the mod loads in game.
 | Command | Purpose |
 |---|---|
 | `plan "REQUEST"` | Classify a mod request; return only the documents, frameworks, checks and pitfalls it needs |
-| `doctor` | Read-only Steam/game/Unity/profile/tool discovery, including game assembly hash |
+| `doctor` | Health by cause: toolchain, game discovery and the forge's own files, each failure with its fix; read-only Steam/game/Unity/profile discovery with the game assembly hash |
+| `capabilities` | Every command, argument, example, exit code and guide topic in this version, generated from the parser |
+| `verify [--quick]` | Run every check on the forge itself and end with a `failures` list (check, file, cause); `--quick` skips the tests and real builds and says so |
 | `updates` | Query official package feeds on demand; report current pins, scoped candidates and lookup failures |
 | `setup [--offline]` | Restore pinned tools into this workspace |
-| `new NAME --author TEAM [--template plugin\|stats\|procedural]` | Create an owned mod without replacing source |
+| `new NAME --author TEAM [--template plugin\|stats\|procedural] [--no-git]` | Create an owned mod, as its own Git repository, without replacing source |
 | `build NAME [--locked] [--offline]` | Restore and compile, with source/DLL evidence and a build log |
 | `symbols QUERY [--assembly DLL] [--limit 20]` | Find exact type names through ILSpy; bounded, case-insensitive output |
 | `inspect TYPE [--assembly DLL] [--member ID]` | Decompile one exact type or member using ILSpy |
-| `bump NAME patch\|minor\|major\|X.Y.Z` | Back up and update mod version fields together, then rebuild |
+| `bump NAME patch\|minor\|major\|X.Y.Z` | Back up and update mod version fields together, then rebuild; keeps the newest backup and one before it |
 | `audit DIR [--findings-limit 12]` | Cross-check R2API usage, dependency GUIDs, the compiled assembly's references and version fields against the manifest; warn on survivor gaps and per-frame work |
-| `package NAME [--skip-audit]` | Validate build freshness, run the audit and create a deterministic Thunderstore ZIP |
+| `package NAME [--skip-audit] [--keep-all]` | Validate build freshness, run the audit and create a deterministic Thunderstore ZIP; keeps the current release plus one rollback and tags a clean Git tree |
 | `validate ZIP` | Check paths, install layout, metadata, icon integrity, CRC and forbidden game references |
 | `release-check [--mode prerelease\|release] [--assets DIR] [--require-verified]` | Compare VERSION, package version, changelog and tag; with `--assets`, verify published bytes and independent CI |
 | `logs [--path LOG] [--lines 250]` | Read a bounded log tail and identify triage candidates |
 | `lookup NAMESPACE NAME [--version VERSION]` | Read live Thunderstore package metadata and dependencies |
 | `guide [overview\|character\|runtime\|audio\|extraction\|thunderstore\|checklist\|tasks\|toolchain\|...]` | Read one playbook. `runtime` is companion aim, buffs and camera. `thunderstore` is the page and dependency minimums |
 
-Normal output is JSON; errors use a nonzero exit. Invalid ZIPs return their JSON report on stdout with exit 1.
-`--debug` before the command adds a traceback on stderr. Build logs and receipts live in each mod's `build/` folder.
+Every command prints one JSON object on stdout and leaves stderr empty. A failure prints one JSON error on stderr
+with `error`, `command`, `type` and a working `example` of the right call. Exit codes: 0 done, 1 the operation failed
+or reported `valid`/`complete` false (an invalid ZIP returns its report on stdout with exit 1), 2 the command line
+was wrong (also JSON, with `usage`). `--debug` before the command adds a traceback on stderr; `--version` prints the
+version. Build logs and receipts live in each mod's `build/` folder.
 
 `symbols` searches classes, interfaces, structs, enums and delegates in the installed RoR2 DLL by default, or a specific
 DLL with `--assembly`. It hides compiler-generated helpers, ranks an exact match first and reports truncation, the total
@@ -126,12 +131,15 @@ matches and assembly hash. Feed a returned name to `inspect`; no whole-game sour
 `bump` checks that forge.json, manifest.json, the project Version and PluginVersion agree before editing them. It
 preserves original bytes under the mod's `build/version-backups/`, updates generated state/changelog notes and rolls
 back a failed write. Explicit versions must increase. Custom/ambiguous declarations are refused rather than guessed;
-the automated version preflight does not support source containing raw C# string delimiters. Existing ZIPs remain
-intact; the changed source requires a rebuild. Use an online build when references are not cached yet.
+the automated version preflight does not support source containing raw C# string delimiters. The previous ZIP
+stays as the one rollback (`package` deletes this mod's older archives and lists them under `pruned`; `--keep-all`
+keeps everything); the changed source requires a rebuild. Use an online build when references are not cached yet.
 
 ### Doctor, discovery and updates
 
-`doctor` reports build readiness independently of game discovery: the templates can compile with a compatible SDK and
+`doctor` splits health into `checks.toolchain`, `checks.discovery` and `checks.payload`, each problem with its `fix`,
+and exits 1 only when the toolchain or the forge's own files are broken (or a configured game path is wrong): a
+machine without the game still builds and packages. It reports build readiness independently of game discovery: the templates can compile with a compatible SDK and
 NuGet references on a machine without RoR2. It reports the SDK selected from the forge root, its resolution error if
 any, and the separate installed-SDK inventory. A project's own global.json may select another SDK; its build remains
 authoritative. Default game inspection still needs the installed assembly. Setup's complete toolchain requires .NET 10

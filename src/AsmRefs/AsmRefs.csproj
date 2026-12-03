@@ -1,9 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Reads assembly references from a built mod DLL without loading or executing it.
-       System.Reflection.Metadata ships in the shared framework, so there are no packages and no restore step. -->
+       System.Reflection.Metadata ships in the shared framework, so there are no packages and no restore step.
+       It targets the framework of the SDK that builds it: that SDK's own reference pack and runtime are always
+       installed with it, where a fixed net8.0 needed a download or an older runtime the machine may not have. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)</TargetFramework>
+    <UseAppHost>false</UseAppHost>
+    <RollForward>LatestMajor</RollForward>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>asmrefs</AssemblyName>

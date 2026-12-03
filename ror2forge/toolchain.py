@@ -48,6 +48,8 @@ def tool_command(name: str, root: Path = ROOT) -> list[str]:
 
 def dotnet_env(root: Path = ROOT) -> dict[str, str]:
     cache = Path(root).resolve() / "tools" / "cache"
+    # TMP/TEMP below must exist before any dotnet process starts, on a checkout where setup has not run yet too.
+    (cache / "tmp").mkdir(parents=True, exist_ok=True)
     return {
         **os.environ,
         "DOTNET_CLI_HOME": str(cache / "dotnet-home"),

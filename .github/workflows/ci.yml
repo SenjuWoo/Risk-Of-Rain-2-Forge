@@ -26,12 +26,13 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Install pinned local tools
         run: python forge.py setup
-      - name: Run tests, including real MCP transport
-        run: .venv/Scripts/python.exe -m unittest discover -s tests -v
-      - name: Release label consistency (prerelease mode)
-        run: .venv/Scripts/python.exe forge.py release-check --mode prerelease
-      - name: Build and package all three templates
-        run: .venv/Scripts/python.exe scripts/ci_smoke.py
+      # The same gate a maintainer runs locally: version labels, payload, docs-vs-parser, the unit tests
+      # (including the real MCP transport) and real builds and packages of all three templates.
+      - name: Verify (every check, ends with a failures list)
+        run: .venv/Scripts/python.exe forge.py verify
+      - name: Show the logs of a failed gate
+        if: failure()
+        run: Get-ChildItem artifacts/verify -File -ErrorAction SilentlyContinue | ForEach-Object { "::group::$($_.Name)"; Get-Content $_.FullName; "::endgroup::" }
       - name: Check Windows launcher
         run: |
           .\forge.cmd --help

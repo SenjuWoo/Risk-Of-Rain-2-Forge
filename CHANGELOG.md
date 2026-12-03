@@ -1,4 +1,66 @@
-# Unreleased — README and presentation pass (2026-11-25, docs only)
+# 1.17.0 — Owner upgrade: one gate, errors as data, a faster start (2026-12-03)
+
+A full audit of the forge against its own standard. Baseline was green (284 tests, three template builds); the
+defects below were found by reading every module and reproducing each one before fixing it.
+
+**Wrong results, fixed**
+
+- `source_digest` skipped every folder named `content` or `build` at any depth. A compiled file such as
+  `src/content/Extra.cs` could be edited after the build and `package` shipped the stale DLL as current. Folders are
+  now excluded by position (`content/`, `build/`, `.git/`, `src/bin`, `src/obj`). `package_digest` had the mirror
+  defect for assets under `content/bin` or `content/build`.
+- Both digests hashed absolute paths, so a moved or copied forge refused every existing build as "source changed".
+  Paths are now relative to the project. **Receipts written before 1.17.0 no longer match: rebuild once.**
+- The assembly reader crashed on a truncated or corrupt DLL instead of refusing it, targeted a fixed `net8.0` (a
+  machine with only a newer SDK needs a download or has no runtime for it) and was built outside the forge's private
+  dotnet environment. It now targets the SDK that builds it, rolls forward, and exits 3 for an unreadable image. When
+  the reader cannot start at all the audit says `unavailable`; it no longer blocks `package` with a false error.
+- `doctor` exited 0 with the SDK or the pinned tools missing, and a wrong `ROR2_GAME_DIR` made it raise. It now
+  reports `checks.toolchain`, `checks.discovery` and `checks.payload`, each problem with its fix, plus a `failures`
+  list; it exits 1 for a broken toolchain or payload or a wrong configured path. A missing game is reported with the
+  folders searched and still exits 0, because builds and packaging need no game. Existing fields are unchanged.
+- `scripts/ci_smoke.py` left its projects and archives behind, so a second local run failed with "Project already
+  exists". It now cleans up before and after, and fails if a successful command writes to stderr.
+- A scaffolded project inside a Git repository got the commit hash stamped into its DLL by the SDK, so identical
+  source built to different bytes after each commit. The scaffold now disables that stamp.
+
+**New**
+
+- `forge verify [--quick]`: one gate for the forge itself. Version labels, own payload, syntax, documents checked
+  against the parser, the bundle manifest, the unit tests and the real template builds; it ends with a `failures`
+  list of `{check, file, cause}` and writes full logs to `artifacts/verify/`. `--quick` runs in under a second and
+  lists what it skipped. CI now runs this command instead of a hand-kept list of steps.
+- `forge capabilities`: every command, argument, default, example, exit code, guide topic and template, generated
+  from the parser. `forge --version`.
+- Errors are data. A wrong command line is a JSON error with `usage` and a working `example` (exit 2) instead of
+  argparse prose; every failed operation carries the example for its command. An unknown project names the
+  projects folder, the projects that exist and the command that creates one; an unknown guide topic lists the
+  topics; a refused log path lists the accepted roots; a Thunderstore 404 says names are case-sensitive.
+- `package` and `bump` keep the current release plus one rollback (field report: two survivors had nine and ten
+  archives, about 0.9 GB). `package` deletes this mod's own older archives and reports them under `pruned`;
+  `--keep-all` opts out. `bump` keeps its newest backup and the one before it.
+- `forge new` makes the project its own Git repository with one first commit (`--no-git` opts out) and writes a
+  `.gitignore`. `package` tags `vX.Y.Z` when the tree is clean and otherwise says what to commit.
+- `uabs-companion.json` describes the forge to the starter bundle (launcher, doctor, skill, requirements).
+
+**Faster**
+
+- `forge.cmd` starts the forge's own Python directly and falls back to the PowerShell resolver only before `setup`
+  or when that interpreter is gone; operation modules are imported on demand. `forge.cmd --help` 546 ms -> 118 ms,
+  `doctor` 602 ms -> 291 ms.
+
+**Pins**
+
+- The scaffold's Thunderstore minimum for `RiskofThunder-RoR2BepInExPack` is 1.50.1 (was 1.49.0). Evidence: a
+  survivor built on the `plugin` scaffold loaded, registered and spawned in game under 1.50.1 on Steam build
+  26929763; the 1.50.x changelog lists no breaking change. All eleven pins are current on the official feeds.
+
+**Docs**
+
+- `STATE.md` is a short current-state handoff instead of an append-only log; `DECISIONS.md` records policy;
+  `PLAN.md` holds the ranked task table with evidence; the skill is a router that loads guides on demand.
+
+## Included from 2026-11-25: README and presentation pass (docs only)
 
 - README rebuilt around a cover image and three terminal shots captured from real runs (`doctor` + `plan`,
   `symbols` + `lookup` + `updates`, and a `stats` mod through `new`, `build`, `package` and `validate`), with a

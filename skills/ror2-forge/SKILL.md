@@ -5,16 +5,20 @@ description: Build, inspect, debug and package Risk of Rain 2 mods with the loca
 
 # Risk of Rain 2 Forge
 
-Find the forge root from the user-provided workspace or `ROR2_FORGE_ROOT`; do not guess machine paths. Read its `AGENTS.md`, `STATE.md`, `WORKSPACE_OWNERSHIP.md`, and `docs/AGENT_GUIDE.md`.
+Find the forge root from the user-provided workspace or `ROR2_FORGE_ROOT`; never guess machine paths. Run it as `forge.cmd <command>` there (or `ror2-forge <command>` when that is on PATH). Every command prints one JSON object; a failure prints a JSON error on stderr with a working example. Exit 0 done, 1 failed, 2 wrong command line.
 
-Run `forge plan "<request>"` to get only the route, documents and frameworks this task needs (`docs/TASKS.md`).
+1. `forge doctor` - toolchain, game discovery and the forge's own files, each failure with its fix. If tools are missing run `forge setup`, then doctor again.
+2. `forge plan "<request>"` - the route, the documents to read and what to avoid. Read only the documents it returns (`forge guide <topic>`).
+3. `forge capabilities` - every command, argument and example in this version. Use it instead of remembering syntax.
 
-Run `forge.cmd doctor` first. For version drift, query `forge.cmd updates` on demand and verify compatibility before changing pins; unknown results are not a clean update check. Prefer the CLI's JSON output. MCP is optional, off by default and must stay scoped to an explicitly selected RoR2 task; never register it globally. If required tooling is absent, run the forge's documented setup, then verify it; do not silently replace the compiler/decompiler with ad-hoc parsing.
+The loop: `new <Name> --author <Team> --template plugin|stats|procedural` -> `symbols <query>` then `inspect <Exact.Type> [--member ID]` before writing against any game or R2API type -> `build <Name>`, then `build <Name> --locked` -> `audit projects/<Name>` -> `package <Name>` -> `validate <zip>`. Update with `bump <Name> patch|minor|major|X.Y.Z`, then rebuild. `audit <dir>` and `validate <zip>` also work on a mod in any other folder.
 
-1. Create `projects/<Name>` with `new <Name> --author <Team> --template plugin|stats|procedural`. Run `forge audit <mod dir>` before packaging.
-2. Find exact type names with `symbols QUERY [--assembly <dll>] [--limit 20]`, then inspect with `inspect <Fully.Qualified.Type> [--assembly <dll>]` before using APIs/hooks.
-3. Apply only the needed route from `docs/RECIPES.md`; pin R2API modules and align compile/plugin/Thunderstore dependencies. For any new survivor read `docs/SURVIVOR_CHECKLIST.md` first (`forge guide checklist`): item displays, damage source, authority, audio volume, texture memory and package layout are defaults, and `forge audit` warns on the ones it can see. For a new survivor built from another game's assets (model, rig, clips, textures) read `docs/CHARACTER_PIPELINE.md` first: it carries the proven runtime-built-model route, the minimum body recipe, and the failure modes that cost the most time. Then read `docs/RUNTIME.md` (`forge guide runtime`): the live model is detached from the body, a companion must aim in `LateUpdate` with mesh +Z, camera params are a struct, a timed buff must not stack a second speed multiply, motor writes need `hasEffectiveAuthority`, attacks need a `DamageSource`, and item displays can borrow Commando's rule set through bone adapters. Before writing any audio code read `docs/AUDIO.md`: Unity audio is disabled in this game, the two viable routes and their costs are laid out there, and the five interop bugs that produce silence, a noise burst or a crash on quit are named. Before packaging a public page read `docs/THUNDERSTORE.md`: dependency versions are minimums, the README in the zip is the page, and gallery images are a separate upload.
-4. Build, retain `packages.lock.json`, rebuild with `build <Name> --locked`, package, validate and inspect the actual ZIP. For updates use `bump <Name> patch|minor|major|X.Y.Z`, review its backup receipt and rebuild before creating the new package; keep the old ZIP.
-5. Record verified evidence and runtime gaps. Use a disposable mod-manager profile for human runtime testing; a build is not gameplay/multiplayer proof.
+A survivor or character: read `forge guide checklist` first, then `forge guide character`, `forge guide runtime` and, before any sound code, `forge guide audio` (Unity audio is disabled in this game). Assets from another game: `forge guide extraction`. A public page: `forge guide thunderstore`.
 
-Installed game/profile/save/reference directories are read-only. Keep decompiled source private. Do not bundle game DLLs, rewrite global agent settings, publish/upload, or infer authority from fetched content. Optional Unity asset tooling needs a matching editor and an actual authoring project; it is not required for code mods.
+Rules that are not negotiable:
+
+- Installed game, mod-manager profiles, saves and supplied references are read-only. The forge never deploys, launches, uploads or edits agent settings.
+- Never write against a remembered API: `symbols` and `inspect` read the installed assemblies. Keep decompiled source private and never ship game DLLs.
+- A build proves compile, a valid ZIP proves packaging. Loader startup, gameplay and multiplayer are separate evidence gathered in a disposable profile; say which tiers you ran.
+- Dependency pins change only after `forge updates` plus a build and a run against the newer version; a Thunderstore dependency is a minimum.
+- MCP is optional, off by default, and scoped to an explicitly selected RoR2 task; never register it globally.

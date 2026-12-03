@@ -1,33 +1,52 @@
-# Risk of Rain 2 Forge 1.0.0
+# Plan
 
-Build a local/private, agent-first modding workbench. Use a dependency-free Python CLI and the official MCP SDK adapter; use .NET/NuGet and ILSpy rather than reinventing compilers or decompilers. No game, saves, mod-manager profiles, personal agent config, or remote publication is modified.
+Current work: **1.17.0 owner upgrade** (2026-12-03). Earlier plans (1.0 to 1.2) are finished; `CHANGELOG.md` is
+their record. Policy choices live in `DECISIONS.md`. A row is `complete` only when its Verify passed and Evidence
+records `cmd:<command> @ <sha> exit=<n>`.
 
-1. Inspect installed game/profiles and primary upstream metadata. Establish ownership.
-2. Pin and install local ILSpy, Thunderstore CLI, MCP SDK; preserve provenance and offline caches.
-3. Implement JSON discovery, scaffolding, build, assembly inspection, package validation/creation, package lookup, and log triage. All generated mods live under projects/.
-4. Provide agent instructions, evidence-based recipes for code/content/assets/networking, MCP setup examples, and recovery docs.
-5. Test trust boundaries and failures; scaffold/build/package real mods; test MCP initialize/list/call and selective decompilation.
+## Baseline (v1.16.1 + the uncommitted 1.50.1 pin, 2026-12-03)
 
-Completion means passing automated tests plus real restore/build/package and tool/MCP smoke tests. Compile/package evidence is separate from game runtime evidence.
+| Measure | Value |
+|---|---|
+| Unit tests | 284 run, 0 failed, 2 skipped, 55-66 s (37 s of it in one test) |
+| `scripts/ci_smoke.py` (3 templates: build, locked/offline rebuild, package, bump) | exit 0 in 36.8 s; a second run fails |
+| `forge.cmd --help` cold start | 546 ms median (`python forge.py --help` 172 ms; PATH shim 566-617 ms) |
+| `forge.cmd doctor` | 602 ms, exit 0, stderr empty |
+| `forge.cmd updates` | 2.0 s, 11 pins, all current |
+| Tracked source | 82 files, 1,201,816 bytes; release zip 224,265 bytes |
+| Workspace on disk | 528.6 MB (tools 447.9, .venv 54.3, artifacts 20.0) |
+| Agent bytes an agent was told to read first | 29,029 (AGENTS 2,591 + CLAUDE 173 + SKILL 3,441 + AGENT_GUIDE 8,281 + STATE 14,543) |
+| GitHub | 0 Dependabot / 0 code-scanning / 0 secret-scanning alerts, no open PRs |
 
-Status: all five steps completed locally. See STATE.md and VALIDATION.md for 33 passing tests, actual locked/offline builds, package hashes, optional MCP proof and exact runtime/editor gaps. User clarified CLI preference; no MCP is auto-started or globally registered.
+## Tasks, ranked by cost to the owner
 
-Scope reaches CLI/parser, core operations, two templates, dependency pins, local tools, MCP adapter, tests, launchers, docs and state. No existing callers/data exist. Main risks are stale game APIs, package drift, accidental profile writes, and redistribution of game assemblies; lock versions, enforce owned output paths and package an allowlisted payload.
+| ID | Task | Status | Depends on | Verify | Evidence |
+|---|---|---|---|---|---|
+| F01 | `source_digest` skips any folder named `content`/`build` at any depth, so `src/content/X.cs` compiles but an edit after the build is not seen and the stale DLL packages as current | pending | - | cmd:python -m unittest tests.test_upgrade_1_17 | - |
+| F02 | `source_digest` hashes absolute paths: a moved or copied forge refuses every existing build as "source changed" | pending | F01 | cmd:python -m unittest tests.test_upgrade_1_17 | - |
+| F03 | `ci_smoke.py` leaves its projects and zips behind; the second local run fails with "Project already exists" although RELEASE_PROCESS tells the maintainer to run it | pending | - | cmd:python forge.py verify (twice) | - |
+| F04 | `doctor` exits 0 with tools or the SDK missing, gives no fix per failure, does not separate toolchain / discovery / payload, and a bad `ROR2_GAME_DIR` makes it raise instead of report | pending | - | cmd:python -m unittest tests.test_upgrade_1_17 tests.test_doctor | - |
+| F05 | Usage errors are argparse prose (not JSON); runtime errors carry no working example; path errors do not list the accepted roots; an unknown guide topic does not list the topics | pending | - | cmd:python -m unittest tests.test_upgrade_1_17 | - |
+| F06 | Assembly reader targets net8.0 with no roll-forward and is built outside the private dotnet environment; when it cannot start, the audit reports an error and blocks `package` instead of reporting the reader unavailable | pending | - | cmd:python -m unittest tests.test_assembly_refs tests.test_upgrade_1_17 | - |
+| F07 | Scaffold minimum `RoR2BepInExPack` 1.49.0 -> 1.50.1: in-flight change with in-game load evidence that no tracked file records | pending | - | cmd:python forge.py updates | - |
+| F08 | No `verify`: the gate is a hand-kept list of CI steps with no `failures` list and no quick mode | pending | F03 | cmd:python forge.py verify | - |
+| F09 | No capability listing generated from the parser, no `--version`; command lists in docs are hand-kept and can drift | pending | F05 | cmd:python -m unittest tests.test_upgrade_1_17 | - |
+| F10 | Field report: `package` and `bump` keep every release zip and every backup; keep the current one plus one rollback and report what was removed | pending | - | cmd:python forge.py verify | - |
+| F11 | Scaffolded projects are not Git repositories and releases are not tagged | pending | - | cmd:python -m unittest tests.test_upgrade_1_17 | - |
+| F12 | No `uabs-companion.json`; the bundle's own row for this forge is wrong (says template builds need the game, names skills that do not exist, says `updates` checks for a newer Forge) | pending | F09 | cmd:python -m unittest tests.test_upgrade_1_17 | - |
+| F13 | Cold start: `forge.cmd` pays a PowerShell start plus eager imports of the whole core for `--help` | pending | F05 | cmd:Measure-Command { .\forge.cmd --help } | - |
+| F14 | One MCP adapter test takes 37 s inside the full suite and 1 s alone | pending | - | cmd:python -m unittest discover -s tests --durations 5 | - |
+| F15 | STATE.md is a 14.5 KB append-only log that cites evidence files no longer on disk; TOOLCHAIN/AGENT_GUIDE observed versions are stale (Steam build, SDK); SKILL.md repeats the docs; PLAN.md described 1.0-1.2; no DECISIONS.md | pending | F01-F14 | file:STATE.md | - |
+| F16 | Workspace leftovers: three old snapshot zips, the 1.16.0 release folder, smoke projects and zips, a 17 MB captured log, four squash-merged local branches | pending (needs owner agreement) | release | cmd:git branch; dir artifacts | - |
+| F17 | Release 1.17.0 through RELEASE_PROCESS: gate, PR, checks green on the merge commit, tag, two identical archives, publish, download and verify, alerts | pending | F01-F15 | cmd:python forge.py release-check --mode release --assets <downloaded> --require-verified | - |
 
-## 1.1.0 WIP: agent iteration
+## Checked and not a defect
 
-- Search exact type inventories through installed ILSpy (`symbols`), returning a bounded JSON result with assembly hash. Do not add a parser/decompiler or a background service.
-- Back up and bump a mod's version fields together (`bump`), refusing inconsistent inputs and rolling back partial writes. Preserve prior artifacts and require a rebuild.
-- Reach: core/CLI helpers, a small project-operations module, unit tests, real CI smoke, agent docs, version/changelog and handoff state. MCP remains opt-in with its existing eight-tool surface; these additional operations use CLI.
-- Prove: real installed assembly search; class/nested/interface/enum/struct/delegate discovery from a compiled fixture; actual patch bump, stale-package rejection, locked rebuild and both old/new ZIP preservation. PR checks and main checks must pass; query security alerts after pushes.
-- Excluded this iteration: game launches/profile edits, large editor installs, stable binary releases and speculative new dependency/asset frameworks.
-- Local completion: 55 tests and the real end-to-end smoke pass after independent review. Publish via PR and verify required checks plus alerts before merge; retain GitHub's exact-commit results as integration evidence.
-
-## 1.2.0 WIP: freshness and setup recovery
-
-- Audit current official feeds and installed reality before changing pins. Current primary metadata still matches pinned ILSpy/TCLI/MCP and RoR2 framework versions; no blind major upgrades.
-- Add read-only, on-demand `updates` JSON report. Report compatibility-scoped candidates, sources and unknown failures explicitly. No background monitoring, automatic pin changes or added MCP schema.
-- Repair MCP setup when requirements change: preflight cached identity, preserve working environment/cache on failed download or offline mismatch, stage new cached wheels/lock before replacement. Keep conflicting .NET tool pins explicit.
-- Fix doctor build readiness to reflect the compatible SDK, independently of a game install; inspection still needs an assembly.
-- Reach: toolchain/core/CLI, tests, help/agent docs, version/changelog/state and verified protected-main PR. Reuse existing packages and preserve game/profile/personal settings. No game launch, editor install or stable binary release.
-- Local gate complete: 80 tests, live six-package freshness check, actual offline setup with unchanged Python mtime, selected-SDK diagnostics and independent review. Required PR/main CI performs fresh setup and unchanged real template smoke workflows; converge exact SHA and query all three alert endpoints before handoff.
+- `ready_for_build` accepts SDK 8+ while `setup` needs 10+: both are right (the templates compile with 8; ilspycmd
+  needs 10). Doctor now says which is which.
+- Install under an MSIX-packaged desktop app: every write stays inside the forge root (`tools/`, `.venv/`,
+  `projects/`, `artifacts/`, `build/`); no new top-level AppData folder is created, so nothing is redirected. The
+  whole baseline above was run from such an app.
+- All 11 pins are current on the official feeds (`forge updates`, cross-checked against Thunderstore and NuGet). No
+  NuGet pin moves. MMHOOK/HookGenPatcher is still the route the R2Wiki documents; BepInEx 6 is still bleeding edge.
+- `tcli` is installed by `setup` and never invoked. Kept: it is the documented optional publishing tool.
