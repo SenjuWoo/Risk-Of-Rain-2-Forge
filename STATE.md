@@ -45,7 +45,7 @@ Logs: `artifacts/verify/tests.log` and `smoke.log` from the gate; each mod's `bu
 | `forge.cmd --help` | 546 ms | 118 ms |
 | `forge.cmd doctor` | 602 ms | 291 ms |
 | Quick gate | none | `verify --quick` 0.3 s |
-| Bytes an agent is told to read before starting | 29,029 | 6,180 (AGENTS + CLAUDE + SKILL; guides load on demand) |
+| Bytes an agent is told to read before starting | 29,029 | 6,367 (AGENTS + CLAUDE + SKILL; guides load on demand) |
 
 ## Evidence tiers
 
