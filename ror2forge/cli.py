@@ -16,8 +16,9 @@ from . import __version__
 EXIT_CODES = {"0": "done", "1": "the operation failed, or reported valid/complete false",
               "2": "the command line was wrong; the error carries usage and a working example"}
 
-# One working call per command. Shown in `capabilities` and attached to every error, so a failed call always
-# comes back with the right shape to copy.
+# One working call per command. Shown only on request (`capabilities --examples`) and attached to every
+# error, so a failed call always comes back with the right shape to copy — without printing worked toy
+# calls into every default listing (context rot: default-seen examples anchor the next task).
 EXAMPLES = {
     "plan": 'forge plan "add a lunar item that doubles attack speed"',
     "doctor": "forge doctor",
@@ -62,7 +63,8 @@ def parser() -> argparse.ArgumentParser:
     plan = commands.add_parser("plan", help="Classify a mod request and list only the guidance it needs")
     plan.add_argument("request", nargs="+", help="Plain-language description of the mod to build")
     commands.add_parser("doctor", help="Health by cause (toolchain, game discovery, own payload), each failure with its fix")
-    commands.add_parser("capabilities", help="Every command, argument, example, exit code and guide topic in this version")
+    caps = commands.add_parser("capabilities", help="Every command, argument, exit code and guide topic in this version (--examples adds one working call per command)")
+    caps.add_argument("--examples", action="store_true", help="Add one working call per command (off by default)")
     verify = commands.add_parser("verify", help="Run every check and end with a failures list (check, file, cause)")
     verify.add_argument("--quick", action="store_true",
                         help="Seconds, for iterating: skips the unit tests and the real template builds, and says so")
@@ -120,7 +122,7 @@ def parser() -> argparse.ArgumentParser:
     return result
 
 
-def capabilities() -> dict:
+def capabilities(examples: bool = False) -> dict:
     """What this version can do, read from the parser that runs it: a listing that cannot drift from the code."""
     from .core import GUIDE_TOPICS, TEMPLATES
     actions = next(action for action in parser()._actions if isinstance(action, argparse._SubParsersAction))
@@ -140,7 +142,10 @@ def capabilities() -> dict:
             if action.help:
                 entry["help"] = action.help
             arguments.append(entry)
-        commands[name] = {"summary": summaries.get(name), "arguments": arguments, "example": EXAMPLES[name]}
+        entry = {"summary": summaries.get(name), "arguments": arguments}
+        if examples:
+            entry["example"] = EXAMPLES[name]
+        commands[name] = entry
     return {"forge": __version__, "commands": commands, "exit_codes": EXIT_CODES,
             "output": "one JSON object on stdout; on failure one JSON error on stderr",
             "guide_topics": dict(GUIDE_TOPICS), "templates": list(TEMPLATES),
@@ -161,7 +166,7 @@ def _run(args) -> dict:
         from .tasks import plan
         return plan(" ".join(args.request))
     if command == "capabilities":
-        return capabilities()
+        return capabilities(examples=getattr(args, "examples", False))
     if command == "setup":
         from .toolchain import setup
         return setup(offline=args.offline)

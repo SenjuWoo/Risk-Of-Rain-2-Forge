@@ -9,7 +9,7 @@ Find the forge root from the user-provided workspace or `ROR2_FORGE_ROOT`; never
 
 1. `forge doctor` - toolchain, game discovery and the forge's own files, each failure with its fix. If tools are missing run `forge setup`, then doctor again.
 2. `forge plan "<request>"` - the route, the documents to read and what to avoid. Read only the documents it returns (`forge guide <topic>`).
-3. `forge capabilities` - every command, argument and example in this version. Use it instead of remembering syntax.
+3. `forge capabilities` - every command and argument in this version (add `--examples` for one working call per command). Use it instead of remembering syntax.
 
 The loop: `new <Name> --author <Team> --template plugin|stats|procedural` -> `symbols <query>` then `inspect <Exact.Type> [--member ID]` before writing against any game or R2API type -> `build <Name>`, then `build <Name> --locked` -> `audit projects/<Name>` -> `package <Name>` -> `validate <zip>`. Update with `bump <Name> patch|minor|major|X.Y.Z`, then rebuild. `audit <dir>` and `validate <zip>` also work on a mod in any other folder.
 

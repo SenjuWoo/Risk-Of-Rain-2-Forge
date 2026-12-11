@@ -146,6 +146,8 @@ class CliContractTests(unittest.TestCase):
         self.assertEqual(set(listing["commands"]), set(cli.EXAMPLES))
         for name, entry in listing["commands"].items():
             self.assertTrue(entry["summary"], name)
+            self.assertNotIn("example", entry, name)   # default listing: syntax only, examples on demand
+        for name, entry in cli.capabilities(examples=True)["commands"].items():
             # Every example must parse with the real parser: an example that is itself a usage error is worse than none.
             cli.parser().parse_args(entry["example"].split(" ", 1)[1].replace('"', "").split() if name != "plan"
                                     else ["plan", "x"])

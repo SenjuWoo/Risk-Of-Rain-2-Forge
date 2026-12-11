@@ -4,7 +4,8 @@ History lives in `CHANGELOG.md` and `VALIDATION.md`; policy in `DECISIONS.md`; t
 
 - **Goal:** give any agent current tools, exact API inspection, tested templates and an efficient modding playbook
   for Risk of Rain 2, CLI first.
-- **Version:** 1.17.0 (2026-12-03), owner upgrade. Released and verified: tag `v1.17.0` on `36661ec`, published
+- **Version:** 1.17.1 (2026-12-11): capabilities examples on demand (`--examples`); 1.17.0 owner upgrade
+  released and verified: tag `v1.17.0` on `36661ec`, published
   bytes checked with `release-check --require-verified`. Rollback: v1.16.1.
 - **NEXT ACTION:** none owed. The next feature work is the first item under Open.
 

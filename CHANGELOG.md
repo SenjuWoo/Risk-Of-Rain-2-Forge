@@ -1,3 +1,9 @@
+# 1.17.1 — Examples on demand (2026-12-11)
+
+Context rot: `forge capabilities` no longer prints a worked example per command by default; add
+`--examples` for one working call per command. Usage errors still carry the right call — they are
+asked for by failing, not seen by default.
+
 # 1.17.0 — Owner upgrade: one gate, errors as data, a faster start (2026-12-03)
 
 A full audit of the forge against its own standard. Baseline was green (284 tests, three template builds); the
