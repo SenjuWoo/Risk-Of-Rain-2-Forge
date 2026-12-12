@@ -208,6 +208,7 @@ def _run(args) -> dict:
 def main(argv=None) -> int:
     try:
         root = parser()
+        argv = [x for x in (sys.argv[1:] if argv is None else argv) if x != "--json"]  # output is always JSON: accept the --json agents pass to every forge
         args, extra = root.parse_known_args(argv)
         if extra:
             # argparse reports leftovers from the root parser; answer with the usage of the command being called.

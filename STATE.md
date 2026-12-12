@@ -4,7 +4,7 @@ History lives in `CHANGELOG.md` and `VALIDATION.md`; policy in `DECISIONS.md`; t
 
 - **Goal:** give any agent current tools, exact API inspection, tested templates and an efficient modding playbook
   for Risk of Rain 2, CLI first.
-- **Version:** 1.17.1 (2026-12-11): capabilities examples on demand (`--examples`). Released and verified:
+- **Version:** 1.17.2 (2026-12-11): AI-first contract (`--json` on every command, agent-contract test). Released and verified:
   tag `v1.17.1` on merge `a7aef93`, GitHub release assets byte-checked against the receipt (zip sha256
   `3ee2b9a7…`), `release-check --mode release` verified. Previous: 1.17.0 owner upgrade, tag `v1.17.0`
   on `36661ec`. Rollback: v1.17.0.
