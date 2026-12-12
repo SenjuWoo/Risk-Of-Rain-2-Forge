@@ -1,3 +1,7 @@
+# 1.17.2 - Agent contract (2026-12-11)
+
+AI-first contract: --json accepted on every command, capabilities and plan on every forge, an opt-in stdio MCP bridge (python forge_mcp.py: plan, capabilities, doctor, run), and an agent-contract test in the suite. `capabilities --json` is accepted.
+
 # 1.17.1 — Examples on demand (2026-12-11)
 
 Context rot: `forge capabilities` no longer prints a worked example per command by default; add
