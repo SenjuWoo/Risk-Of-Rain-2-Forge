@@ -22,3 +22,10 @@ Rules that are not negotiable:
 - A build proves compile, a valid ZIP proves packaging. Loader startup, gameplay and multiplayer are separate evidence gathered in a disposable profile; say which tiers you ran.
 - Dependency pins change only after `forge updates` plus a build and a run against the newer version; a Thunderstore dependency is a minimum.
 - MCP is optional, off by default, and scoped to an explicitly selected RoR2 task; never register it globally.
+
+## Agent contract (all forges)
+
+- Every command accepts `--json` (JSON on stdout; errors are one JSON envelope on stdout, stderr stays empty, exit 2 = usage). `--version` exits 0.
+- ``forge.cmd <cmd>` (forge.py)` — `capabilities` is brief by default (full dump behind its flag); `doctor` and `plan "<task>"` exist on every forge.
+- MCP: native MCP server (forge.py): tools `plan` / `capabilities` / `doctor` / `run`, stdio, never auto-started.
+- Conformance: this repo's `test_agent_contract.py` runs in its suite/CI.
