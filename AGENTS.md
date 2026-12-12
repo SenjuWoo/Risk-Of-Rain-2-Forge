@@ -18,3 +18,10 @@ The default interface is `forge.cmd` (Windows), or `python forge.py` with Python
 Working on the forge itself: the logic is in `ror2forge/` (`cli.py` parser and errors, `core.py` operations, `verify.py` the gate, `toolchain.py` setup, `updates.py` feeds, `tasks.py` routing). Iterate against `forge verify --quick` (under a second), finish with `forge verify` (unit tests plus real builds of all three templates, about a minute; logs in `artifacts/verify/`). Release through `RELEASE_PROCESS.md`. Pins live in code and move only through that gate: `forge updates` reports drift and never changes anything.
 
 The reusable skill is `skills/ror2-forge/SKILL.md`. Setup installs tools only inside this root; see `README.md` and `docs/TOOLCHAIN.md`. Other repositories are not required.
+
+## Agent contract (all forges)
+
+- Every command accepts `--json` (JSON on stdout; errors are one JSON envelope on stdout, stderr stays empty, exit 2 = usage). `--version` exits 0.
+- ``forge.cmd <cmd>` (forge.py)` — `capabilities` is brief by default (full dump behind its flag); `doctor` and `plan "<task>"` exist on every forge.
+- MCP: native MCP server (forge.py): tools `plan` / `capabilities` / `doctor` / `run`, stdio, never auto-started.
+- Conformance: this repo's `test_agent_contract.py` runs in its suite/CI.
