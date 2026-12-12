@@ -4,8 +4,8 @@ How good the current version really is, scored from evidence. "Done" means the
 tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
-Version: 1.17.1
-Commit: c40c050a6938
+Version: 1.17.2
+Commit: 1e12992
 Date: 2026-12-11
 Assessor: the Hermes session that built 1.17.1 (meta/muse-ember-1.1 via OpenRouter), scored from runs it executed, not from reading the diff afterwards
 Verdict: solid
