@@ -1,3 +1,39 @@
+# 1.18.0 — A true agent contract, an MCP bridge that ships, a one-step release cut (2026-12-15)
+
+The 1.17.2 agent contract claimed more than the forge did. Every claim is now met and tested, or removed.
+
+**Agent contract**
+
+- `--json` errors go to stdout as one envelope and stderr stays empty (they went to stderr before). Every error
+  envelope now carries `fix` and `next`, the command to run next (`forge build --help`, or the closest command for
+  a typo). Without `--json` errors stay on stderr as before. Output is compact when piped, indented at a terminal.
+- MCP bridge: the 1.17.2 entry named a `forge_mcp.py` bridge that did not ship; it ships now. `python forge_mcp.py`
+  (or `mcp.ps1`) starts the opt-in stdio server, renamed from `ror2-forge` to `forge`, with `forge_plan`,
+  `forge_capabilities`, `forge_doctor` and `forge_run` (any CLI command as an argument list, no shell) beside the
+  existing typed tools. The server now answers every request it received before stdin closed; the SDK alone
+  cancelled the last ones. The conformance test runs instead of skipping.
+- `doctor` is bounded: profile package lists become a count and the searched folders drop out unless
+  `doctor --full`. It also reports installed copies of the `ror2-forge` skill whose content hash differs from
+  `skills/ror2-forge`, and a configured mod manager folder that no longer exists, as `warnings` with a fix.
+- `capabilities --full` (the same as `--examples` today). Default listings are held under 8 KB by a test.
+- `CLAUDE.md` is the single line `@AGENTS.md`; the stamped duplicate contract block (with broken markup) is gone
+  from `CLAUDE.md` and the skill.
+
+**Gate and release**
+
+- `forge verify` runs the unit tests and the real template builds side by side (the assembly reader is built once
+  first).
+- `scripts/cut_release.py vX.Y.Z [--publish]` builds the source kit twice, writes the receipt, sums and notes, runs
+  `release-check` in a worktree of the tag, and publishes with every asset in one `gh release create` call. It never
+  moves a tag or replaces an asset. The 1.17.2 release was first published without assets, which failed the
+  post-publish verifier.
+- `release-published.yml` and `release.yml` take the tag as a dispatch input and check it out; a dispatch from
+  `main` used to look for a release named `main` and left a red run on `main`.
+- CI runs `forge.ps1` under Windows PowerShell 5.1. New tests guard the public text, the files the docs name being
+  in the release archive, `CLAUDE.md`, the absence of a roadmap file and the `QUALITY.md` version.
+- `docs/ROADMAP.md` is gone; its open items are rows in `PLAN.md`. `RELEASE_PROCESS.md` ends with the install
+  check on this PC.
+
 # 1.17.2 - Agent contract (2026-12-11)
 
 AI-first contract: --json accepted on every command, capabilities and plan on every forge, an opt-in stdio MCP bridge (python forge_mcp.py: plan, capabilities, doctor, run), and an agent-contract test in the suite. `capabilities --json` is accepted.

@@ -7,7 +7,7 @@
 [![Python](https://img.shields.io/badge/python-3.11%2B-4f8fd6)](ror2forge/core.py)
 [![.NET](https://img.shields.io/badge/.NET%20SDK-10-8cc8ff)](docs/TOOLCHAIN.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Status: WIP](https://img.shields.io/badge/status-work%20in%20progress-orange)](docs/ROADMAP.md)
+[![Status: WIP](https://img.shields.io/badge/status-work%20in%20progress-orange)](PLAN.md)
 
 **[Install](#install)** · **[Tour](#a-two-minute-tour)** · **[Commands](#commands)** · **[Survivors and assets](#survivors-assets-and-multiplayer)** · **[How it works](#how-it-works)** · **[Changelog](CHANGELOG.md)**
 
@@ -33,7 +33,7 @@ CLI is the default. No MCP is globally registered or automatically launched.
 - **Locked, reproducible builds.** `build --locked --offline` refuses a changed `packages.lock.json`, records source/DLL hashes and keeps a build log and receipt per mod.
 - **Packages that hold only your mod.** `package` audits R2API usage, dependency GUIDs and version fields, refuses stale builds, then writes a deterministic ZIP with the mod's own DLL, manifest, README, icon and declared `content/`. Reference DLLs are never packaged.
 - **A survivor playbook proven on real ports.** The [character pipeline](docs/CHARACTER_PIPELINE.md) takes another game's character to a playable survivor with skins, without a Unity editor.
-- **JSON everywhere.** Every command prints one JSON object; errors exit nonzero. Built for scripts and agents.
+- **JSON everywhere.** Every command prints one JSON object; errors exit nonzero with a `fix` and the `next` command. Built for scripts and agents.
 
 ![Terminal: forge doctor reports the forge version, the selected .NET SDK, no missing tools, the Steam build and Unity version, the RoR2.dll SHA-256, ready for build and inspection, Wwise 2023.1 not installed and runtime_verified false; forge plan for a new survivor with four skills returns the survivor category, required R2API ContentManagement, Skins and Prefab modules and four survivor checks](docs/presentation/screenshot-doctor-plan.png)
 
@@ -92,8 +92,8 @@ not proof the mod loads in game.
 | Command | Purpose |
 |---|---|
 | `plan "REQUEST"` | Classify a mod request; return only the documents, frameworks, checks and pitfalls it needs |
-| `doctor` | Health by cause: toolchain, game discovery and the forge's own files, each failure with its fix; read-only Steam/game/Unity/profile discovery with the game assembly hash |
-| `capabilities` | Every command, argument, example, exit code and guide topic in this version, generated from the parser |
+| `doctor [--full]` | Health by cause: toolchain, game discovery, the forge's own files and installed skill copies, each problem with its fix; read-only Steam/game/Unity/profile discovery with the game assembly hash |
+| `capabilities [--examples] [--full]` | Every command, argument, exit code and guide topic in this version, generated from the parser; `--examples` (or `--full`) adds one working call per command |
 | `verify [--quick]` | Run every check on the forge itself and end with a `failures` list (check, file, cause); `--quick` skips the tests and real builds and says so |
 | `updates` | Query official package feeds on demand; report current pins, scoped candidates and lookup failures |
 | `setup [--offline]` | Restore pinned tools into this workspace |
@@ -110,11 +110,12 @@ not proof the mod loads in game.
 | `lookup NAMESPACE NAME [--version VERSION]` | Read live Thunderstore package metadata and dependencies |
 | `guide [overview\|character\|runtime\|audio\|extraction\|thunderstore\|checklist\|tasks\|toolchain\|...]` | Read one playbook. `runtime` is companion aim, buffs and camera. `thunderstore` is the page and dependency minimums |
 
-Every command prints one JSON object on stdout and leaves stderr empty. A failure prints one JSON error on stderr
-with `error`, `command`, `type` and a working `example` of the right call. Exit codes: 0 done, 1 the operation failed
-or reported `valid`/`complete` false (an invalid ZIP returns its report on stdout with exit 1), 2 the command line
-was wrong (also JSON, with `usage`). `--debug` before the command adds a traceback on stderr; `--version` prints the
-version. Build logs and receipts live in each mod's `build/` folder.
+Every command prints one JSON object on stdout (compact when piped) and leaves stderr empty. A failure prints one
+JSON error on stderr with `error`, `command`, `type`, `fix`, `next` (the command to run next) and a working `example`
+of the right call; add `--json` and that envelope goes to stdout with stderr empty. Exit codes: 0 done, 1 the
+operation failed or reported `valid`/`complete` false (an invalid ZIP returns its report on stdout with exit 1), 2 the
+command line was wrong (also JSON, with `usage`). `--debug` before the command adds a traceback on stderr; `--version`
+prints the version. Build logs and receipts live in each mod's `build/` folder.
 
 `symbols` searches classes, interfaces, structs, enums and delegates in the installed RoR2 DLL by default, or a specific
 DLL with `--assembly`. It hides compiler-generated helpers, ranks an exact match first and reports truncation, the total
@@ -137,9 +138,12 @@ keeps everything); the changed source requires a rebuild. Use an online build wh
 
 ### Doctor, discovery and updates
 
-`doctor` splits health into `checks.toolchain`, `checks.discovery` and `checks.payload`, each problem with its `fix`,
-and exits 1 only when the toolchain or the forge's own files are broken (or a configured game path is wrong): a
-machine without the game still builds and packages. It reports build readiness independently of game discovery: the templates can compile with a compatible SDK and
+`doctor` splits health into `checks.toolchain`, `checks.discovery`, `checks.payload` and `checks.skills` (installed
+copies of the skill compared with `skills/ror2-forge` by content hash), each problem with its `fix`, and exits 1 only
+when the toolchain or the forge's own files are broken (or a configured game path is wrong): a missing game, a
+configured folder that is gone or a drifted skill copy is a `warnings` entry, and a machine without the game still
+builds and packages. Its default output is short; `doctor --full` adds every profile's package list and the searched
+game folders. It reports build readiness independently of game discovery: the templates can compile with a compatible SDK and
 NuGet references on a machine without RoR2. It reports the SDK selected from the forge root, its resolution error if
 any, and the separate installed-SDK inventory. A project's own global.json may select another SDK; its build remains
 authoritative. Default game inspection still needs the installed assembly. Setup's complete toolchain requires .NET 10
@@ -179,20 +183,21 @@ gameplay, save and multiplayer checks require actual game sessions; compilation 
 ## Optional MCP, off by default
 
 CLI use requires no MCP configuration. If a particular agent host benefits from typed tools/resources, explicitly
-start `mcp.ps1` for that task, or configure that host **only in its trusted RoR2 project**:
+start `mcp.ps1` (or `python forge_mcp.py`) for that task, or configure that host **only in its trusted RoR2 project**:
 
 ```json
 {
   "command": "<absolute forge path>/.venv/Scripts/python.exe",
-  "args": ["-m", "ror2forge.mcp_server"],
+  "args": ["-P", "<absolute forge path>/forge_mcp.py"],
   "cwd": "<absolute forge path>"
 }
 ```
 
 This is a server entry example, not a provider-specific full config. Nothing here installs it into personal/global
-settings. Eight typed tools and two guide resources expose the original workflow. New `symbols`, `bump` and `updates`
-operations use the CLI, keeping this optional schema small. A host must start the server before tools are callable;
-stop it when the RoR2 task ends. [The agent guide](docs/AGENT_GUIDE.md) and [reusable skill](skills/ror2-forge/SKILL.md)
+settings. The stdio server is named `forge`: `forge_plan`, `forge_capabilities`, `forge_doctor` and `forge_run` (any
+CLI command as an argument list, no shell) are the fleet contract, and `forge_new`, `forge_build`, `forge_inspect`,
+`forge_package`, `forge_validate`, `forge_logs` and `forge_lookup` are typed shortcuts; two guide resources carry the
+agent guide and recipes. A host must start the server before tools are callable; stop it when the RoR2 task ends. [The agent guide](docs/AGENT_GUIDE.md) and [reusable skill](skills/ror2-forge/SKILL.md)
 work with CLI-only agents too.
 
 ## How it works
@@ -217,8 +222,8 @@ flowchart TD
 
 ## Validation and boundaries
 
-Run `.venv\Scripts\python.exe -m unittest discover -s tests -v` after setup. MCP tests use a real local SDK
-client/server connection. CI also restores/builds all three templates, repeats locked offline builds and checks
+Run `.\forge.cmd verify` after setup (the unit tests and real builds of all three templates; `verify --quick` while
+iterating). MCP tests use a real local SDK client/server connection. CI also restores/builds all three templates, repeats locked offline builds and checks
 deterministic ZIPs on a clean Windows runner without a game install. [VALIDATION.md](VALIDATION.md) distinguishes
 development-machine evidence from public CI. Generated examples and evidence files are local outputs, not files shipped
 in a clone.
@@ -231,6 +236,6 @@ Releases are source kits: a source ZIP built with `git archive`, `SHA256SUMS` an
 third-party tools are published; setup fetches the pinned tools. Cutting or verifying a release:
 [RELEASE_PROCESS.md](RELEASE_PROCESS.md).
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [the roadmap](docs/ROADMAP.md), [the changelog](CHANGELOG.md) and
+See [CONTRIBUTING.md](CONTRIBUTING.md), [the plan](PLAN.md), [the changelog](CHANGELOG.md) and
 [security reporting](SECURITY.md). Original forge code is MIT; bundled third-party tools retain their own terms. Local
 installation does not establish permission to redistribute every tool; see [THIRD_PARTY.md](THIRD_PARTY.md).

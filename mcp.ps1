@@ -3,9 +3,6 @@
 $ErrorActionPreference = 'Stop'
 $pythonPath = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
 if (-not (Test-Path -LiteralPath $pythonPath)) { throw 'Run forge.cmd setup before starting the optional MCP adapter.' }
-Push-Location -LiteralPath $PSScriptRoot
-try {
-    & $pythonPath -m ror2forge.mcp_server
-    $serverExit = $LASTEXITCODE
-} finally { Pop-Location }
-exit $serverExit
+# -P: the caller's current folder can never shadow the forge package.
+& $pythonPath -P (Join-Path $PSScriptRoot 'forge_mcp.py')
+exit $LASTEXITCODE

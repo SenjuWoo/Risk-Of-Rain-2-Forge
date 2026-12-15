@@ -216,7 +216,51 @@ def payload_problems() -> list[dict]:
     return problems
 
 
-def doctor() -> dict:
+SKILL_NAME = "ror2-forge"
+
+
+def tree_hash(folder: Path) -> str | None:
+    """Content hash of a skill folder: relative paths plus bytes, never a version stamp. Line endings are
+    normalised so a CRLF checkout of the same text is not reported as drift."""
+    if not folder.is_dir():
+        return None
+    digest = hashlib.sha256()
+    for path in sorted(p for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+        digest.update(path.relative_to(folder).as_posix().encode("utf-8") + b"\0")
+        digest.update(path.read_bytes().replace(b"\r\n", b"\n") + b"\0")
+    return digest.hexdigest()
+
+
+def skill_locations() -> list[Path]:
+    """Where agent hosts keep installed copies of a skill (Claude, Codex, the shared agents folder, Hermes)."""
+    home = Path.home()
+    found = [home / ".claude/skills" / SKILL_NAME, home / ".codex/skills" / SKILL_NAME,
+             home / ".agents/skills" / SKILL_NAME]
+    hermes_roots = [home / ".hermes"]
+    if os.environ.get("LOCALAPPDATA"):
+        hermes_roots.insert(0, Path(os.environ["LOCALAPPDATA"]) / "hermes")
+    for hermes in hermes_roots:
+        found.append(hermes / "skills" / SKILL_NAME)
+        profiles = hermes / "profiles"
+        if profiles.is_dir():
+            found.extend(sorted(p / "skills" / SKILL_NAME for p in profiles.iterdir() if p.is_dir()))
+    return found
+
+
+def skill_drift() -> dict:
+    """Installed copies of the skill compared with skills/ror2-forge by content hash."""
+    source_hash = tree_hash(ROOT / "skills" / SKILL_NAME)
+    copies = []
+    for location in skill_locations():
+        found = tree_hash(location)
+        if found is not None:
+            copies.append({"path": str(location), "matches": found == source_hash})
+    return {"source_hash": source_hash[:16] if source_hash else None, "copies": copies,
+            "drifted": sum(1 for copy in copies if not copy["matches"])}
+
+
+def doctor(full: bool = False) -> dict:
+    """Forge health by cause. `full` adds every profile's package manifests and the searched game folders."""
     from .toolchain import dotnet_env, tool_paths
     tools = tool_paths()
     discovery_problems = []
@@ -259,18 +303,42 @@ def doctor() -> dict:
                                    "cause": "no installed game found; builds and packaging work, `symbols`/`inspect` need --assembly",
                                    "fix": "set ROR2_GAME_DIR to the folder that holds 'Risk of Rain 2_Data'",
                                    "searched": environment.get("game_searched", [])})
+    manager_override = os.environ.get("ROR2_MODMAN_DIR") or config().get("modman_dir")
+    if manager_override and not Path(manager_override).is_dir():
+        discovery_problems.append({"check": "discovery", "file": "ROR2_MODMAN_DIR / forge.local.json", "blocking": False,
+                                   "cause": f"configured mod manager folder {manager_override} does not exist",
+                                   "fix": "correct or unset ROR2_MODMAN_DIR (or modman_dir in forge.local.json)"})
+    skills = skill_drift()
+    skill_problems = [{"check": "skills", "file": copy["path"], "blocking": False,
+                       "cause": "installed skill copy differs from skills/ror2-forge in this forge (content hash)",
+                       "fix": f"replace that folder with this forge's skills/{SKILL_NAME}, or remove it"}
+                      for copy in skills["copies"] if not copy["matches"]]
+    if not full:
+        skills = {"source_hash": skills["source_hash"], "installed_copies": len(skills["copies"]),
+                  "drifted": skills["drifted"]}     # the drifted paths are in `warnings`
     payload = payload_problems()
     failures = toolchain + payload + [problem for problem in discovery_problems if problem.get("blocking")]
+    warnings = [problem for problem in discovery_problems + skill_problems if not problem.get("blocking")]
+    if not full:
+        # Bounded by default: an agent pays for this on every first call. --full restores the lists.
+        environment = dict(environment, profiles=[
+            {key: value for key, value in profile.items() if key not in ("package_manifests", "note")}
+            | {"risk_of_thunder_packages": len(profile.get("package_manifests", []))}
+            for profile in environment.get("profiles", [])])
+        environment.pop("game_searched", None)
     return {"forge": __version__, "python": os.sys.version.split()[0], "python_executable": os.sys.executable,
             "dotnet": sdk, "sdks": sdk_versions, "selected_sdk": selected_sdk, "sdk_error": sdk_error, "tools": tools, "missing_tools": missing, **environment,
             "ready_for_build": ready_for_build,
             "ready_for_inspection": "ilspycmd" not in missing and bool(environment.get("game_dir")),
-            "wwise": wwise_status(),
+            "wwise": wwise_status(), "skills": skills,
             "checks": {"toolchain": {"ok": not toolchain, "problems": toolchain},
                        "discovery": {"ok": not discovery_problems, "problems": discovery_problems},
-                       "payload": {"ok": not payload, "problems": payload}},
-            "failures": failures, "valid": not failures,
-            "runtime_verified": False, "setup_command": "forge setup" if missing else None}
+                       "payload": {"ok": not payload, "problems": payload},
+                       "skills": {"ok": not skill_problems, "drifted": skills["drifted"]}},
+            # Non-blocking problems (absent game, stale config path, drifted skill copy), each with its fix.
+            "failures": failures, "warnings": warnings, "valid": not failures,
+            "runtime_verified": False, "setup_command": "forge setup" if missing else None,
+            "next": "forge setup" if missing else 'forge plan "<request>"'}
 
 
 def make_icon() -> bytes:

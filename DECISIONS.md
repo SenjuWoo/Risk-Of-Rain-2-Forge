@@ -4,9 +4,16 @@ Policy choices and the reason for each. A choice here is changed by replacing it
 
 ## Interface
 
-- **CLI first, MCP opt-in.** Every capability is a `forge` command that prints one JSON object. The MCP adapter is a
-  thin wrapper over eight of them, never started or registered automatically. Reason: a tool that needs a running
-  server to answer `doctor` is unusable in a fresh session.
+- **CLI first, MCP opt-in.** Every capability is a `forge` command that prints one JSON object. The MCP adapter
+  (`forge_mcp.py`, server `forge`) is a thin wrapper: the fleet's `plan` / `capabilities` / `doctor` / `run` tools
+  plus typed shortcuts, never started or registered automatically. `forge_run` takes an argument list, never a
+  shell string. Reason: a tool that needs a running server to answer `doctor` is unusable in a fresh session.
+- **The adapter answers every request it received before stdin closed** (1.18.0). The SDK alone cancels handlers
+  still running at end of input, so a piped client lost its last answers.
+- **`--json` moves error envelopes to stdout** (1.18.0). Without it errors stay on stderr, which the MCP adapter
+  and older callers read; with it stdout is the only stream and stderr stays empty.
+- **Default listings stay under 8 KB.** `doctor` counts profile packages and drops the searched-folder list unless
+  `--full`; `capabilities` hides examples unless `--examples`/`--full`. A test holds the ceiling.
 - **Exit codes are three values.** 0 done; 1 the operation failed or reported `valid`/`complete` false; 2 the command
   line was wrong. Usage errors are JSON like every other error (1.17.0). Reason: an agent branches on the code and
   parses the body; prose usage text gives it nothing to act on.
@@ -21,7 +28,10 @@ Policy choices and the reason for each. A choice here is changed by replacing it
   its fix and the folders searched, but exits 0, because builds and packaging need no game. A *configured* game or
   profile path that is wrong does fail: the owner asked for it explicitly.
 - **`verify` is the one gate.** CI runs `forge verify`; a maintainer runs the same command. `--quick` skips the unit
-  tests and the real template builds and lists them under `skipped`.
+  tests and the real template builds and lists them under `skipped`. Since 1.18.0 the tests and the template builds
+  run side by side (independent subprocesses, separate folders); the assembly reader is built once first.
+- **Installed skill copies are checked by content hash**, never by a version stamp; a drifted copy is a doctor
+  warning, not a failure.
 - **Evidence tiers stay separate.** The forge exercises compile and package. Loader startup, gameplay and
   multiplayer are never claimed by a command; `runtime_verified` is always false in its output.
 
