@@ -46,6 +46,26 @@ class AdapterTests(unittest.TestCase):
             with self.assertRaisesRegex(ToolError, "bad icon"):
                 mcp_server.forge_validate("example.zip")
 
+    def test_run_passes_an_argument_list_and_refuses_an_empty_one(self):
+        from ror2forge import mcp_server
+        from mcp.server.mcpserver.exceptions import ToolError
+        with patch.object(mcp_server.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, '{"ok": true}', "")) as run:
+            self.assertEqual(mcp_server.forge_run(["symbols", "Body; whoami"]), {"ok": True})
+            self.assertEqual(run.call_args[0][0][2:], ["symbols", "Body; whoami"])
+            self.assertFalse(run.call_args[1].get("shell", False))
+        with self.assertRaises(ToolError):
+            mcp_server.forge_run([])
+        with self.assertRaises(ToolError):
+            mcp_server.forge_plan("  ")
+
+    def test_capabilities_and_doctor_flags_map_to_the_cli(self):
+        from ror2forge import mcp_server
+        with patch.object(mcp_server.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, '{"ok": true}', "")) as run:
+            mcp_server.forge_capabilities(examples=True)
+            self.assertEqual(run.call_args[0][0][2:], ["capabilities", "--examples"])
+            mcp_server.forge_doctor(full=True)
+            self.assertEqual(run.call_args[0][0][2:], ["doctor", "--full"])
+
     def test_real_stdio_handshake_tools_resources_and_error(self):
         import anyio
         from mcp.client import ClientSession
@@ -58,10 +78,12 @@ class AdapterTests(unittest.TestCase):
                 async with stdio_client(parameters) as streams:
                     async with ClientSession(*streams, read_timeout_seconds=30) as session:
                         hello = await session.initialize()
-                        self.assertEqual(hello.server_info.name, "ror2-forge")
+                        self.assertEqual(hello.server_info.name, "forge")
                         listing = await session.list_tools()
                         names = {tool.name for tool in listing.tools}
-                        self.assertEqual(names, {"forge_doctor", "forge_new", "forge_build", "forge_inspect", "forge_package", "forge_validate", "forge_logs", "forge_lookup"})
+                        self.assertEqual(names, {"forge_plan", "forge_capabilities", "forge_doctor", "forge_run",
+                                                 "forge_new", "forge_build", "forge_inspect", "forge_package",
+                                                 "forge_validate", "forge_logs", "forge_lookup"})
                         guide = await session.read_resource("ror2forge://agent-guide")
                         self.assertIn("runtime", guide.contents[0].text.lower())
                         doctor = await session.call_tool("forge_doctor", {})
