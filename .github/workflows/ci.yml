@@ -39,3 +39,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\forge.cmd guide overview
           exit $LASTEXITCODE
+      # forge.cmd falls back to forge.ps1 under Windows PowerShell 5.1 before setup; run it the way a user's
+      # machine does (a child powershell.exe must not inherit pwsh's module path).
+      - name: Check the Windows PowerShell 5.1 launcher
+        run: |
+          Remove-Item Env:\PSModulePath -ErrorAction SilentlyContinue
+          powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\forge.ps1 --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\forge.ps1 doctor
+          exit $LASTEXITCODE
