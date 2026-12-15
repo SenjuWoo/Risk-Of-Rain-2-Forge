@@ -1,13 +1,15 @@
 """Small JSON CLI shared by human launchers and MCP tools.
 
-Every command prints one JSON object on stdout and leaves stderr empty. A failure prints one JSON error on stderr
-instead, with a working example of the right call; --debug adds a traceback. Exit codes: 0 done, 1 the operation
+Every command prints one JSON object on stdout (compact when stdout is not a terminal) and leaves stderr empty.
+A failure prints one JSON error envelope (`error`, `fix`, `next`, a working `example`) on stderr, or on stdout
+with stderr empty when `--json` is passed; --debug adds a traceback on stderr. Exit codes: 0 done, 1 the operation
 failed or reported `valid`/`complete` false, 2 the command line itself was wrong. No command installs mods or
 publishes to a remote service.
 
 Operation modules are imported inside the branch that needs them: `--help` and usage errors never load the core.
 """
 import argparse
+import difflib
 import json
 import sys
 
@@ -62,9 +64,12 @@ def parser() -> argparse.ArgumentParser:
     commands = result.add_subparsers(dest="command")
     plan = commands.add_parser("plan", help="Classify a mod request and list only the guidance it needs")
     plan.add_argument("request", nargs="+", help="Plain-language description of the mod to build")
-    commands.add_parser("doctor", help="Health by cause (toolchain, game discovery, own payload), each failure with its fix")
+    doctor = commands.add_parser("doctor", help="Health by cause (toolchain, game discovery, own payload, installed skill copies), each problem with its fix")
+    doctor.add_argument("--full", action="store_true",
+                        help="Add every profile's package manifests and the searched game folders (off by default)")
     caps = commands.add_parser("capabilities", help="Every command, argument, exit code and guide topic in this version (--examples adds one working call per command)")
     caps.add_argument("--examples", action="store_true", help="Add one working call per command (off by default)")
+    caps.add_argument("--full", action="store_true", help="Everything this listing has (today: the same as --examples)")
     verify = commands.add_parser("verify", help="Run every check and end with a failures list (check, file, cause)")
     verify.add_argument("--quick", action="store_true",
                         help="Seconds, for iterating: skips the unit tests and the real template builds, and says so")
@@ -147,17 +152,45 @@ def capabilities(examples: bool = False) -> dict:
             entry["example"] = EXAMPLES[name]
         commands[name] = entry
     return {"forge": __version__, "commands": commands, "exit_codes": EXIT_CODES,
-            "output": "one JSON object on stdout; on failure one JSON error on stderr",
+            "output": "one JSON object on stdout; on failure one JSON error (error, fix, next, example) on stderr, "
+                      "or on stdout with stderr empty under --json",
             "guide_topics": dict(GUIDE_TOPICS), "templates": list(TEMPLATES),
-            "mcp": "optional and off by default: forge_doctor, forge_new, forge_build, forge_inspect, forge_package, "
-                   "forge_validate, forge_logs, forge_lookup; every other command is CLI only",
+            "mcp": "opt-in, never started automatically: `python forge_mcp.py` (stdio, server `forge`); tools "
+                   "forge_plan, forge_capabilities, forge_doctor, forge_run (any command) and forge_new, forge_build, "
+                   "forge_inspect, forge_package, forge_validate, forge_logs, forge_lookup",
             "evidence_tiers": {"compile": "build", "package": "package + validate", "load": "not performed by the forge",
                                "gameplay": "not performed by the forge", "multiplayer": "not performed by the forge"}}
 
 
-def _fail(payload: dict, code: int) -> int:
-    print(json.dumps(payload, ensure_ascii=True), file=sys.stderr)
+def _dumps(value) -> str:
+    """Indented for a person at a terminal, compact for a pipe (what an agent reads)."""
+    try:
+        interactive = sys.stdout.isatty()
+    except (AttributeError, ValueError):
+        interactive = False
+    return json.dumps(value, ensure_ascii=True, indent=2 if interactive else None,
+                      separators=None if interactive else (",", ":"))
+
+
+def _fail(payload: dict, code: int, json_mode: bool = False) -> int:
+    # Without --json the error goes to stderr (the MCP adapter and the skill read it there); with --json the
+    # envelope is the only output, on stdout, and stderr stays empty.
+    print(_dumps(payload), file=sys.stdout if json_mode else sys.stderr)
     return code
+
+
+def _usage_next(error: "UsageError", argv: list[str]) -> tuple[str, str]:
+    """`fix` and `next` for a bad command line: the exact command to run next, naming a subcommand."""
+    if error.command:
+        return f"call it as: {error.usage}", f"forge {error.command} --help"
+    words = [word for word in argv if not word.startswith("-")]
+    known = list(EXAMPLES)
+    if words and words[0] not in known:
+        close = difflib.get_close_matches(words[0], known, n=1, cutoff=0.5)
+        if close:
+            return f"`{words[0]}` is not a command; did you mean `{close[0]}`?", f"forge {close[0]} --help"
+        return f"`{words[0]}` is not a command; pick one from the capabilities listing", "forge capabilities"
+    return "name a command first, e.g. `forge doctor`", "forge doctor"
 
 
 def _run(args) -> dict:
@@ -166,7 +199,7 @@ def _run(args) -> dict:
         from .tasks import plan
         return plan(" ".join(args.request))
     if command == "capabilities":
-        return capabilities(examples=getattr(args, "examples", False))
+        return capabilities(examples=args.examples or args.full)
     if command == "setup":
         from .toolchain import setup
         return setup(offline=args.offline)
@@ -181,7 +214,7 @@ def _run(args) -> dict:
         return bump(args.name, args.target)
     from . import core
     if command == "doctor":
-        return core.doctor()
+        return core.doctor(full=args.full)
     if command == "new":
         return core.new_mod(args.name, args.author, args.template, args.description, git=not args.no_git)
     if command == "build":
@@ -206,9 +239,12 @@ def _run(args) -> dict:
 
 
 def main(argv=None) -> int:
+    raw = list(sys.argv[1:] if argv is None else argv)
+    json_mode = "--json" in raw
+    # Output is always JSON; --json is accepted on every command and moves error envelopes to stdout.
+    argv = [x for x in raw if x != "--json"]
     try:
         root = parser()
-        argv = [x for x in (sys.argv[1:] if argv is None else argv) if x != "--json"]  # output is always JSON: accept the --json agents pass to every forge
         args, extra = root.parse_known_args(argv)
         if extra:
             # argparse reports leftovers from the root parser; answer with the usage of the command being called.
@@ -216,21 +252,24 @@ def main(argv=None) -> int:
             raise UsageError(f"unrecognized arguments: {' '.join(extra)}",
                              subparsers.get(args.command, root).format_usage().strip(), args.command)
         if args.version:
-            print(json.dumps({"forge": __version__}))
+            print(_dumps({"forge": __version__}))
             return 0
         if not args.command:
             raise UsageError("a command is required", parser().format_usage().strip(), None)
     except UsageError as error:
+        fix, following = _usage_next(error, argv)
         return _fail({"error": str(error), "command": error.command, "type": "UsageError", "usage": error.usage,
-                      "example": EXAMPLES.get(error.command, EXAMPLES["doctor"]),
-                      "help": f"forge {error.command} --help" if error.command else "forge capabilities"}, 2)
+                      "fix": fix, "next": following, "example": EXAMPLES.get(error.command, EXAMPLES["doctor"]),
+                      "help": f"forge {error.command} --help" if error.command else "forge capabilities"}, 2, json_mode)
     try:
         value = _run(args)
-        print(json.dumps(value, ensure_ascii=True))
+        print(_dumps(value))
         return 1 if value.get("valid") is False or value.get("complete") is False else 0
     except Exception as exc:
         code = _fail({"error": str(exc), "command": args.command, "type": type(exc).__name__,
-                      "example": EXAMPLES[args.command], "help": f"forge {args.command} --help"}, 1)
+                      "fix": f"correct the call; `example` is a working one and `forge {args.command} --help` lists every option",
+                      "next": f"forge {args.command} --help", "example": EXAMPLES[args.command],
+                      "help": f"forge {args.command} --help"}, 1, json_mode)
         if args.debug:
             import traceback
             traceback.print_exc(file=sys.stderr)
