@@ -55,7 +55,8 @@ def check_payload() -> list[dict]:
 
 def check_compile() -> list[dict]:
     failures = []
-    for path in sorted([*ROOT.glob("ror2forge/*.py"), *ROOT.glob("scripts/*.py"), *ROOT.glob("tests/*.py"), ROOT / "forge.py"]):
+    for path in sorted([*ROOT.glob("ror2forge/*.py"), *ROOT.glob("scripts/*.py"), *ROOT.glob("tests/*.py"), ROOT / "forge.py",
+                          ROOT / "forge_mcp.py"]):
         try:
             # doraise without writing a .pyc next to the source.
             compile(path.read_text(encoding="utf-8"), str(path), "exec")
@@ -164,16 +165,43 @@ QUICK = (("version", check_version), ("payload", check_payload), ("compile", che
 FULL = (("tests", check_tests), ("smoke", check_smoke))
 
 
+def _timed(name: str, check) -> tuple[dict, list[dict]]:
+    started = time.perf_counter()
+    try:
+        found = check()
+    except Exception as error:      # a check that cannot run is a failure of that check, never a silent pass
+        found = [_failure(name, "", f"{type(error).__name__}: {error}")]
+    return {"check": name, "ok": not found, "seconds": round(time.perf_counter() - started, 2)}, found
+
+
+def _prepare_reader() -> None:
+    """Build the assembly reader once before the slow checks run side by side: the unit tests and the smoke
+    packages both use it, and two first builds into one output folder would collide. A reader that cannot be
+    built here is reported by the check that needs it."""
+    try:
+        core._ensure_reader()
+    except Exception:
+        pass
+
+
 def verify(quick: bool = False) -> dict:
     checks, failures = [], []
-    for name, check in QUICK + (() if quick else FULL):
-        started = time.perf_counter()
-        try:
-            found = check()
-        except Exception as error:      # a check that cannot run is a failure of that check, never a silent pass
-            found = [_failure(name, "", f"{type(error).__name__}: {error}")]
+    for name, check in QUICK:
+        entry, found = _timed(name, check)
+        checks.append(entry)
         failures.extend(found)
-        checks.append({"check": name, "ok": not found, "seconds": round(time.perf_counter() - started, 2)})
+    if not quick:
+        # The unit tests and the real template builds are independent subprocesses with their own logs and
+        # their own folders (tests: temporary folders; smoke: projects/CI*, artifacts/ForgeCI-*), so they run
+        # side by side; the result order stays fixed.
+        from concurrent.futures import ThreadPoolExecutor
+        _prepare_reader()
+        with ThreadPoolExecutor(max_workers=len(FULL)) as pool:
+            futures = [pool.submit(_timed, name, check) for name, check in FULL]
+            for future in futures:
+                entry, found = future.result()
+                checks.append(entry)
+                failures.extend(found)
     skipped = ([{"check": name, "reason": "--quick; run `forge verify` before a release"} for name, _ in FULL]
                if quick else [])
     exercised = "compile and package (three templates, real compiler)" if not quick and not any(
