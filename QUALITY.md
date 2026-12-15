@@ -27,7 +27,7 @@ than the lowest score allows.
 
 ## Weakest points
 - Two Hermes profile copies of the skill, placed by the bundle's profile sync, are older than `skills/ror2-forge`; doctor names them, but this forge has no installer that refreshes them (PLAN R03).
-- The parallel gate was measured only here (22 s wall, was 83 s sequential with a cold cache); the CI runner time is unmeasured until the PR runs (PLAN R04).
+- The parallel gate was measured only here and varies with load: 22 s and 65 s wall in two runs (the audit measured 83 s sequential); the CI runner time is unmeasured until the PR runs (PLAN R04).
 - The MCP drain relies on private SDK internals; an SDK pin change must re-run the conformance test before it lands.
 
 ## Not checked
