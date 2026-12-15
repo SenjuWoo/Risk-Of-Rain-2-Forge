@@ -33,20 +33,25 @@ squash-merge. Re-check CI on the merge commit SHA, not on the PR head. CodeQL de
 
 ## 4. Tag and publish
 
+Only after every required check on the merge SHA is green and the alert lists (code scanning, Dependabot, secret
+scanning) are empty:
+
 ```
+git fetch origin && git checkout main && git pull --ff-only
 git tag -a vX.Y.Z -m "X.Y.Z — title" <merge-sha>
 git push origin vX.Y.Z
+.venv/Scripts/python.exe scripts/cut_release.py vX.Y.Z
+.venv/Scripts/python.exe scripts/cut_release.py vX.Y.Z --publish
 ```
 
-Then build the source kit **twice** and confirm identical hashes:
-
-```
-git -c core.autocrlf=false -c core.eol=lf archive --format=zip --prefix=Risk-of-Rain-2-Forge-X.Y.Z/ <sha> -o artifacts/release-X.Y.Z/Risk-of-Rain-2-Forge-X.Y.Z-source.zip
-```
-
-Write `BUILD-RECEIPT.json` (`commit` = full `git rev-parse <sha>`, artifact sha256/size, CI conclusions) and
-`SHA256SUMS` over the zip and the receipt. Publish with `gh release create`. After publishing, download the
-assets back and compare hashes; a release is not verified until the published bytes match the receipt.
+`scripts/cut_release.py` is the one builder. Without `--publish` it is a dry run: it builds the source kit twice
+from the tag and refuses if the bytes differ, writes `BUILD-RECEIPT.json` (full commit, artifact sha256/size/entry
+count, the required check conclusions read from GitHub), `SHA256SUMS` and the release notes (the CHANGELOG section)
+into `artifacts/release-X.Y.Z/`, and runs `release-check --mode release --assets` in a detached worktree of the tag.
+`--publish` then refuses unless the checks are green, the tag is on origin and no release of that tag exists, and
+publishes with one `gh release create` call carrying every asset, so the published-release workflow never sees a
+release without its files. It downloads the assets back and compares bytes. It never creates, moves or deletes a
+tag and never replaces an asset: a mistake gets a new patch version.
 
 ## 5. Verify a release you did not cut
 
@@ -55,7 +60,7 @@ assets back and compare hashes; a release is not verified until the published by
 ```
 
 Release mode requires a single-`v` tag on HEAD, matching VERSION/package/changelog, and — with `--assets` — the
-published files themselves. The archive must be a real ZIP named `Risk-of-Rain-2-Forge-<version>-source.zip`; the
+published files themselves (run it from a checkout whose HEAD is the tag). The archive must be a real ZIP named `Risk-of-Rain-2-Forge-<version>-source.zip`; the
 receipt must be an object with `commit`, `artifact{file,sha256,size_bytes,files}` and a non-empty `ci_checks` list.
 Every `SHA256SUMS` entry must be well formed, unique, inside the folder, and match the file's bytes and the receipt's
 claimed artifact hash and size, and the receipt commit must equal HEAD. It reports `checks.version`, `checks.tag`,
@@ -63,20 +68,34 @@ claimed artifact hash and size, and the receipt commit must equal HEAD. It repor
 never a pass. `--require-verified` turns anything short of `release_verified: true` into a failure; the
 published-release workflow runs with it.
 
-### Building the source archive
+### The source archive
 
-```bash
-git -c core.autocrlf=false -c core.eol=lf archive --format=zip --prefix=Risk-of-Rain-2-Forge-<version>/ <tag>     -o artifacts/release-<version>/Risk-of-Rain-2-Forge-<version>-source.zip
-```
-
-Both overrides are required: `core.autocrlf=false` and `core.eol=lf`. without them `text=auto` files are exported with the checkout's native line endings (CRLF on Windows) while the
+`cut_release.py` builds it with `git -c core.autocrlf=false -c core.eol=lf archive`. Both overrides are required:
+without them `text=auto` files are exported with the checkout's native line endings (CRLF on Windows) while the
 committed blob keeps LF, and `release-check` compares every member's Git blob hash to the tagged tree and correctly
 reports every text file as changed. Archives published before 1.13.9 were built without the `core.eol` override and
 therefore fail the content comparison; that is a true statement about those files, not a regression.
 
 `checks.ci` is read independently from the repository's check-runs for the exact commit; nothing in the receipt is
 trusted for CI. All four required runs must be present and successful; a missing one is `unknown`, not a pass. `release_verified` requires it to be `verified`. CI runs prerelease mode on every push; the tag
-workflow runs release mode; `release-published.yml` re-verifies the downloaded bytes after publication.
+workflow runs release mode; `release-published.yml` re-verifies the downloaded bytes after publication. To re-run
+either for an existing tag, name it: `gh workflow run release-published.yml --ref main -f tag=vX.Y.Z` (and the same
+for `release.yml`). A dispatch without the tag would look for a release called `main`.
+
+## 6. Install on this PC
+
+The release ends here. The `ror2-forge` command on PATH runs this source tree, so the install is the setup and the
+health check on the released tree:
+
+```
+git checkout main && git pull --ff-only
+.\forge.cmd setup --offline
+.\forge.cmd --version
+.\forge.cmd doctor
+```
+
+`--version` must print the released version, and doctor must report `valid: true` and `checks.skills.drifted: 0`.
+A drifted installed skill copy is replaced with this forge's `skills/ror2-forge` folder (doctor names each one).
 
 ## Compatibility statement
 
