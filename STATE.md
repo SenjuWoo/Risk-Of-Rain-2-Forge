@@ -4,14 +4,14 @@ Current truth only. History lives in `CHANGELOG.md` and Git; policy in `DECISION
 
 - **Goal:** give any agent current tools, exact API inspection, tested templates and an efficient modding playbook
   for Risk of Rain 2, CLI first.
-- **Version:** 1.18.0 in source (true agent contract, shipped MCP bridge, one-step release cut). Not yet tagged.
-- **Last known-good release:** `v1.17.2` on `793c1b3`, published with source zip, receipt and `SHA256SUMS`;
-  `scripts/cut_release.py v1.17.2` rebuilds the same zip byte for byte and `release-check --mode release` verifies it.
-  The tag was first on `b678ccb` and was moved once to `793c1b3` before 1.18.0 forbade that. Rollback: `v1.17.1`.
-- **NEXT ACTION:** land 1.18.0 through `RELEASE_PROCESS.md` (PR, required check, squash merge, tag the merge SHA,
-  `cut_release.py --publish`, install check), then dispatch
-  `gh workflow run release-published.yml --ref main -f tag=v1.18.0` once so the newest `main` run of that workflow
-  is green.
+- **Version:** 1.18.0 (true agent contract, shipped MCP bridge, one-step release cut).
+- **Last known-good release:** `v1.18.0` on merge `fde41c5` (PR #61), published by `scripts/cut_release.py --publish`
+  with source zip (sha256 `ee8e2185…`), `BUILD-RECEIPT.json` and `SHA256SUMS` attached in one call. CI, the three
+  CodeQL analyses, `Release verification` and `Published release verification` (release event and a `main`
+  dispatch with `-f tag=v1.18.0`) are green on that commit; downloaded assets match `SHA256SUMS` and the local
+  build. Installed here: `setup --offline`, `--version` 1.18.0 through the PATH shim, `doctor` valid with
+  `checks.skills.drifted: 0`. Rollback: `v1.17.2`.
+- **NEXT ACTION:** PLAN R04 (the parallel gate was not faster on the CI runner), then the open rows in `PLAN.md`.
 
 ## Run it
 
@@ -51,8 +51,9 @@ Release evidence: `artifacts/release-<version>/`.
   no runtime claim is made.
 - `bump` handles only the generated literal `PluginVersion` form and refuses raw C# strings.
 - The POSIX path of `safefs` has no CI; the forge is Windows first.
-- Two Hermes profile copies of the skill (placed by the bundle, not by this forge) predate the current
-  `SKILL.md`; doctor reports them as drifted.
+- Two Hermes profile copies of the skill are placed by the bundle's profile sync, not by this forge; at the 1.18.0
+  install they were replaced with `skills/ror2-forge` (doctor drift 0). A later sync can bring an older copy back;
+  doctor names it as a drift warning.
 - Installed game facts observed here: Steam build 27247517, Unity 2021.3.45f2. Re-run `doctor` after a game patch.
 
 ## Dead ends
