@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "owner": "ror2-forge",
+  "upstreams": [
+    {
+      "id": "mcp",
+      "kind": "pypi",
+      "source": "mcp",
+      "tested": "2.3.0",
+      "adopt": "requirements-mcp.txt",
+      "note": "Optional stdio adapter; setup re-locks wheels when the pin changes."
+    },
+    {
+      "id": "ilspycmd",
+      "kind": "manual",
+      "source": "NuGet package ilspycmd (icsharpcode/ILSpy)",
+      "tested": "11.2.0.10050",
+      "adopt": "ror2forge/toolchain.py",
+      "note": "Pinned in DOTNET_TOOLS; `forge updates` reports drift from NuGet."
+    },
+    {
+      "id": "tcli",
+      "kind": "manual",
+      "source": "NuGet package tcli (thunderstore-io/thunderstore-cli)",
+      "tested": "0.2.4",
+      "adopt": "ror2forge/toolchain.py",
+      "note": "Pinned in DOTNET_TOOLS; `forge updates` reports drift from NuGet."
+    },
+    {
+      "id": "bepinex-core",
+      "kind": "manual",
+      "source": "NuGet package BepInEx.Core (BepInEx feed)",
+      "tested": "5.4.21",
+      "adopt": "ror2forge/core.py",
+      "note": "Compile reference pin in PINS; stays on BepInEx major 5."
+    },
+    {
+      "id": "ror2-gamelibs",
+      "kind": "manual",
+      "source": "NuGet package RiskOfRain2.GameLibs (BepInEx feed)",
+      "tested": "1.5.0-r.1",
+      "adopt": "ror2forge/core.py",
+      "note": "Compile reference pin in PINS; verify against the installed game build before changing."
+    },
+    {
+      "id": "unityengine-modules",
+      "kind": "manual",
+      "source": "NuGet package UnityEngine.Modules",
+      "tested": "2021.3.45",
+      "adopt": "ror2forge/core.py",
+      "note": "Compile reference pin in PINS; stays on the Unity 2021.3 line."
+    },
+    {
+      "id": "r2api-recalculatestats",
+      "kind": "manual",
+      "source": "NuGet package R2API.RecalculateStats",
+      "tested": "1.7.0",
+      "adopt": "ror2forge/core.py",
+      "note": "Stats template reference in STATS_REFERENCES."
+    },
+    {
+      "id": "ts-bepinexpack",
+      "kind": "manual",
+      "source": "Thunderstore package bbepis-BepInExPack",
+      "tested": "5.4.2122",
+      "adopt": "ror2forge/core.py",
+      "note": "Minimum written into new mod manifests (SCAFFOLD_DEPENDENCIES); a minimum, so newer is information."
+    },
+    {
+      "id": "ts-ror2bepinexpack",
+      "kind": "manual",
+      "source": "Thunderstore package RiskofThunder-RoR2BepInExPack",
+      "tested": "1.50.1",
+      "adopt": "ror2forge/core.py",
+      "note": "Minimum written into new mod manifests (SCAFFOLD_DEPENDENCIES); a minimum, so newer is information."
+    },
+    {
+      "id": "ts-r2api-recalculatestats",
+      "kind": "manual",
+      "source": "Thunderstore package RiskofThunder-R2API_RecalculateStats",
+      "tested": "1.7.0",
+      "adopt": "ror2forge/core.py",
+      "note": "Stats template manifest minimum (STATS_DEPENDENCIES)."
+    },
+    {
+      "id": "ts-hookgenpatcher",
+      "kind": "manual",
+      "source": "Thunderstore package RiskofThunder-HookGenPatcher",
+      "tested": "1.2.9",
+      "adopt": "ror2forge/core.py",
+      "note": "Stats template manifest minimum (STATS_DEPENDENCIES)."
+    },
+    {
+      "id": "dotnet-sdk",
+      "kind": "manual",
+      "source": "Microsoft .NET SDK",
+      "tested": "11.0.100",
+      "adopt": "docs/TOOLCHAIN.md",
+      "note": "Setup needs 10+, templates build with 8+; version shows in the Toolchain table."
+    },
+    {
+      "id": "ror2-game",
+      "kind": "manual",
+      "source": "Risk of Rain 2 (Steam)",
+      "tested": "26929763",
+      "adopt": "docs/TOOLCHAIN.md",
+      "note": "Steam build id verified against; Unity 2021.3.45f2 runtime. Version shows at the top of TOOLCHAIN.md."
+    },
+    {
+      "id": "r2api-ownership",
+      "kind": "github-commit",
+      "source": "risk-of-thunder/R2API",
+      "tested": "b0ad023cc271b28f24a0d498ac7081947f826823",
+      "adopt": "scripts/refresh_r2api_ownership.py",
+      "note": "Commit the API-ownership map was derived from (ror2forge/r2api_ownership.json); refresh with the script."
+    },
+    {
+      "id": "mmhook-ror2",
+      "kind": "manual",
+      "source": "NuGet package MMHOOK.RoR2 (transitive of R2API.RecalculateStats)",
+      "tested": "2026.10.8",
+      "adopt": "docs/TOOLCHAIN.md",
+      "note": "Transitive pin recorded in each mod's packages.lock.json; stats template only."
+    },
+    {
+      "id": "wwise",
+      "kind": "manual",
+      "source": "Audiokinetic Wwise",
+      "tested": "2023.1.8",
+      "adopt": "docs/AUDIO.md",
+      "note": "Version the game's Wwise SDK reports in BepInEx/LogOutput.log; banks are version-locked to 2023.1."
+    },
+    {
+      "id": "ror2editorkit",
+      "kind": "github-release",
+      "source": "risk-of-thunder/RoR2EditorKit",
+      "tested": "5.7.1",
+      "adopt": "docs/RECIPES.md",
+      "note": "Optional Unity editor route; version was only observed during research, not certified."
+    }
+  ]
+}
