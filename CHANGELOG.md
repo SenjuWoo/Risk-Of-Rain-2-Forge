@@ -1,3 +1,16 @@
+# 1.18.1 — ILSpy 11.3, a current R2API ownership map, declared upstreams (2026-12-17)
+
+- `ilspycmd` moves from 11.2.0.10050 to 11.3.0.10298, a security-fix release (hardened malformed-metadata handling,
+  decompiler fixes; the command-line contract is pinned upstream). An existing local 11.2 install is a version
+  conflict for `setup`: remove it with `dotnet tool uninstall ilspycmd --tool-path tools/bin`, then run
+  `forge setup` online once.
+- `ror2forge/r2api_ownership.json` is regenerated from R2API `54b24f0c6e60` (was `b0ad023cc271`). The four upstream
+  commits change Addressables and StringSerializerExtensions internals and CI only; modules and `<Type>API` owners
+  are unchanged (37 modules, 30 types), so the audit blocks the same projects as before.
+- `upstreams.json` declares the forge's external dependencies for the bundle's update watch. RoR2EditorKit 6.x is
+  held at the observed 5.7.1: 6.0.0 reworks the inspector framework, and an import check needs a Unity 2021.3
+  editor project (PLAN R07).
+
 # 1.18.0 — A true agent contract, an MCP bridge that ships, a one-step release cut (2026-12-15)
 
 The 1.17.2 agent contract claimed more than the forge did. Every claim is now met and tested, or removed.

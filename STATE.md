@@ -4,7 +4,7 @@ Current truth only. History lives in `CHANGELOG.md` and Git; policy in `DECISION
 
 - **Goal:** give any agent current tools, exact API inspection, tested templates and an efficient modding playbook
   for Risk of Rain 2, CLI first.
-- **Version:** 1.18.0 (true agent contract, shipped MCP bridge, one-step release cut).
+- **Version:** 1.18.1 (ILSpy 11.3, R2API ownership map at `54b24f0c6e60`, `upstreams.json` for the update watch).
 - **Last known-good release:** `v1.18.0` on merge `fde41c5` (PR #61), published by `scripts/cut_release.py --publish`
   with source zip (sha256 `ee8e2185…`), `BUILD-RECEIPT.json` and `SHA256SUMS` attached in one call. CI, the three
   CodeQL analyses, `Release verification` and `Published release verification` (release event and a `main`

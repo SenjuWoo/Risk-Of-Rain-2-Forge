@@ -1,9 +1,9 @@
 {
   "source": "https://github.com/risk-of-thunder/R2API",
   "ref": "master",
-  "commit": "b0ad023cc271b28f24a0d498ac7081947f826823",
-  "upstream_pushed_at": "2026-10-30T21:23:00Z",
-  "generated": "2026-11-06",
+  "commit": "54b24f0c6e600af4e1ed8a0aae8f88c942936c8e",
+  "upstream_pushed_at": "2026-11-12T23:24:52Z",
+  "generated": "2026-12-17",
   "method": "derived from the pinned commit's tree: module directories plus root-level <Type>API.cs files",
   "modules": [
     "Addressables",

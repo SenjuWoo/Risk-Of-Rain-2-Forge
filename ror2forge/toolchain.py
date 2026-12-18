@@ -18,7 +18,7 @@ from email.parser import BytesParser
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
-DOTNET_TOOLS = {"ilspycmd": "11.2.0.10050", "tcli": "0.2.4"}
+DOTNET_TOOLS = {"ilspycmd": "11.3.0.10298", "tcli": "0.2.4"}
 MCP_VERSION = (ROOT / "requirements-mcp.txt").read_text(encoding="utf-8").strip().removeprefix("mcp==")
 
 
