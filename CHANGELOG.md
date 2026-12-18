@@ -1,3 +1,9 @@
+# 1.18.2 — Learning-loop rule for agents (2026-12-18, docs only)
+
+- `AGENTS.md` gains the learning-loop rule: read `lesson-inbox/` before working and take each lesson on its merits,
+  and hand anything learned about another owner's tool, forge or skill that the next agent should not have to
+  rediscover to that owner through the bundle's lesson tool. No code, template or pin changed.
+
 # 1.18.1 — ILSpy 11.3, a current R2API ownership map, declared upstreams (2026-12-17)
 
 - `ilspycmd` moves from 11.2.0.10050 to 11.3.0.10298, a security-fix release (hardened malformed-metadata handling,

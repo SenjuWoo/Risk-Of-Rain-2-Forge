@@ -4,10 +4,10 @@ How good the current version really is, scored from evidence. "Done" means the
 tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
-Version: 1.18.1
+Version: 1.18.2
 Commit: 6dd34c4
-Date: 2026-12-17
-Assessor: the forge owner session that released 1.18.1, scored from runs it executed on this PC and on GitHub; dimensions the pin update does not touch keep their 1.18.0 evidence
+Date: 2026-12-18
+Assessor: the forge owner session that released 1.18.2 (AGENTS.md learning-loop rule only; no code, template or pin changed: `verify --quick` valid, `test_fleet_standard` + `test_agent_contract` 25 OK on this PC, the full gate in CI); scores carry the 1.18.1 evidence on 6dd34c4, the last code change; dimensions that pin update did not touch keep their 1.18.0 evidence
 Verdict: solid
 Bar: this forge's previous release, v1.18.0 — full verify gate plus real template builds, published with receipt and checksums
 
