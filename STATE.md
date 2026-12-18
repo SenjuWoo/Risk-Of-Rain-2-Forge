@@ -5,12 +5,14 @@ Current truth only. History lives in `CHANGELOG.md` and Git; policy in `DECISION
 - **Goal:** give any agent current tools, exact API inspection, tested templates and an efficient modding playbook
   for Risk of Rain 2, CLI first.
 - **Version:** 1.18.1 (ILSpy 11.3, R2API ownership map at `54b24f0c6e60`, `upstreams.json` for the update watch).
-- **Last known-good release:** `v1.18.0` on merge `fde41c5` (PR #61), published by `scripts/cut_release.py --publish`
-  with source zip (sha256 `ee8e2185…`), `BUILD-RECEIPT.json` and `SHA256SUMS` attached in one call. CI, the three
-  CodeQL analyses, `Release verification` and `Published release verification` (release event and a `main`
-  dispatch with `-f tag=v1.18.0`) are green on that commit; downloaded assets match `SHA256SUMS` and the local
-  build. Installed here: `setup --offline`, `--version` 1.18.0 through the PATH shim, `doctor` valid with
-  `checks.skills.drifted: 0`. Rollback: `v1.17.2`.
+- **Last known-good release:** `v1.18.1` on merge `6dd34c4` (PR #63), published by `scripts/cut_release.py --publish`
+  with source zip (sha256 `00776d4b…`, 106 entries), `BUILD-RECEIPT.json` and `SHA256SUMS` attached in one call.
+  CI, the three CodeQL analyses, `Release verification` and `Published release verification` are green on that
+  commit; downloaded assets match `SHA256SUMS`. Installed here: `setup --offline`, `--version` 1.18.1 through the
+  PATH shim, `doctor` valid with `checks.skills.drifted: 0`. Rollback: `v1.18.0`.
+- **Upstreams:** `upstreams.json` is read by the bundle's update watch. RoR2EditorKit 6.x is held at the observed
+  5.7.1 until a Unity 2021.3 import check (PLAN R07); the R2API ownership row is a commit pin and turns stale on
+  every upstream commit by design: refresh with `scripts/refresh_r2api_ownership.py` and review the diff.
 - **NEXT ACTION:** PLAN R04 (the parallel gate was not faster on the CI runner), then the open rows in `PLAN.md`.
 
 ## Run it
