@@ -4,16 +4,16 @@ How good the current version really is, scored from evidence. "Done" means the
 tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
-Version: 1.18.0
-Commit: fde41c5
-Date: 2026-12-15
-Assessor: the forge owner session that released 1.18.0, scored from runs it executed on this PC and on GitHub
+Version: 1.18.1
+Commit: 4581712
+Date: 2026-12-17
+Assessor: the forge owner session that prepared 1.18.1, scored from runs it executed on this PC and on GitHub; dimensions the pin update does not touch keep their 1.18.0 evidence
 Verdict: solid
-Bar: this forge's previous release, v1.17.2 — full verify gate plus real template builds, published with receipt and checksums
+Bar: this forge's previous release, v1.18.0 — full verify gate plus real template builds, published with receipt and checksums
 
 | Dimension | Score | Evidence |
 |---|---|---|
-| Works as asked (every requested feature, end to end) | 4 | cmd: `forge.py verify` valid on the release tree (66 s, every check ok, three real template builds); cmd: `forge.py bogus --json` exit 2, envelope on stdout, stderr empty; run: `mcp.ps1` under Windows PowerShell 5.1 answered initialize and `forge_run(["--version"])`; run: `scripts/cut_release.py v1.18.0 --publish` published the release with all three assets in one call and read them back byte for byte |
+| Works as asked (every requested feature, end to end) | 4 | cmd: `forge.cmd setup` installed `ilspycmd` 11.3.0.10298 and its smoke printed `ICSharpCode.Decompiler: 11.3.0.10298`; cmd: `forge.py inspect RoR2.CharacterBody --member M:RoR2.CharacterBody.RecalculateStats` exit 0 against the installed RoR2.dll; cmd: `scripts/refresh_r2api_ownership.py` at R2API `54b24f0c6e60` kept 37 modules and 30 types; cmd: `forge.py verify` smoke built all three templates; 1.18.0: `mcp.ps1` answered initialize and `forge_run(["--version"])` |
 | Output quality (look, feel, sound, craft against the bar) | 4 | cmd: default `doctor` 2.2 KB (was 4.5 KB), `capabilities` 6.2 KB, `--help` 2.6 KB, all under the 8 KB test ceiling; run: a typo (`buidl`) answers `next: forge build --help` |
 | Robustness (errors, edge cases, bad input, other mods/apps) | 4 | cmd: full unit suite green inside verify and on CI, including the un-skipped MCP conformance test, piped-stdin drain, skill drift by content hash and a configured folder that is gone; seen: the SDK rejects `tools/call` before `initialize` (recorded in STATE) |
 | Code and data health (structure, no dead or copied leftovers) | 4 | cmd: verify `compile` and `docs` checks ok; file: the drain proxy in `ror2forge/mcp_server.py` uses the pinned SDK's private `_lowlevel_server` and `mcp.shared._context_streams`, a known coupling to mcp 2.3.0 |

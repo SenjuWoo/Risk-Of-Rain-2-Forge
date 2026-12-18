@@ -14,7 +14,7 @@
       "id": "ilspycmd",
       "kind": "manual",
       "source": "NuGet package ilspycmd (icsharpcode/ILSpy)",
-      "tested": "11.2.0.10050",
+      "tested": "11.3.0.10298",
       "adopt": "ror2forge/toolchain.py",
       "note": "Pinned in DOTNET_TOOLS; `forge updates` reports drift from NuGet."
     },
@@ -110,7 +110,7 @@
       "id": "r2api-ownership",
       "kind": "github-commit",
       "source": "risk-of-thunder/R2API",
-      "tested": "b0ad023cc271b28f24a0d498ac7081947f826823",
+      "tested": "54b24f0c6e600af4e1ed8a0aae8f88c942936c8e",
       "adopt": "scripts/refresh_r2api_ownership.py",
       "note": "Commit the API-ownership map was derived from (ror2forge/r2api_ownership.json); refresh with the script."
     },
@@ -136,7 +136,9 @@
       "source": "risk-of-thunder/RoR2EditorKit",
       "tested": "5.7.1",
       "adopt": "docs/RECIPES.md",
-      "note": "Optional Unity editor route; version was only observed during research, not certified."
+      "note": "Optional Unity editor route; version was only observed during research, not certified.",
+      "hold": "6.x reworks the inspector framework (6.0.0 marks Inspector obsolete, moves it to RoR2.Editor.Deprecated) and needs an import check in a Unity 2021.3 editor project; this PC has only Unity 6000.x editors and a 2021.3.45f2 editor is a multi-GB download (PLAN R07). Lifts when 6.3.0 or later imports and builds a bundle in a 2021.3.45f2 project.",
+      "hold_at": "6.3.0"
     }
   ]
 }
