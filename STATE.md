@@ -5,14 +5,14 @@ Current truth only. History lives in `CHANGELOG.md` and Git; policy in `DECISION
 - **Goal:** give any agent current tools, exact API inspection, tested templates and an efficient modding playbook
   for Risk of Rain 2, CLI first.
 - **Version:** 1.18.3 (the optional MCP bridge pin moves to `mcp` 2.4.0; code and templates as in 1.18.1).
-- **Last known-good release:** `v1.18.2` on merge `9be8260` (PR #65), published by `scripts/cut_release.py --publish`
-  with source zip (sha256 `d59d5925…`, 106 entries), `BUILD-RECEIPT.json` and `SHA256SUMS` attached in one call.
+- **Last known-good release:** `v1.18.3` on merge `ef27c9a` (PR #67), published by `scripts/cut_release.py --publish`
+  with source zip (sha256 `3a14fe8e…`, 106 entries), `BUILD-RECEIPT.json` and `SHA256SUMS` attached in one call.
   CI, the three CodeQL analyses, `Release verification` and `Published release verification` are green on that
-  commit; downloaded assets match `SHA256SUMS`; open alerts 0 / 0 / 0. Local gate before the PR: `verify --quick`
-  valid, `test_fleet_standard` + `test_agent_contract` 25 OK (the full gate ran in CI). Installed here:
-  `setup --offline`, `--version` 1.18.2 through the PATH shim, `doctor` valid with `checks.skills.drifted: 0`.
-  Rollback: `v1.18.1`.
-- **Upstreams:** `upstreams.json` is read by the bundle's update watch. RoR2EditorKit 6.x is held at the observed
+  commit; downloaded assets match `SHA256SUMS` and the local build; open alerts 0 / 0 / 0. Local gate before the
+  PR: online `setup` re-locked the 2.4.0 wheels, a piped stdio handshake answered initialize, tools/list (11 tools)
+  and tools/call, `forge verify` valid (332 tests, three template builds). Installed here: `setup --offline`,
+  `--version` 1.18.3, `doctor` valid with `checks.skills.drifted: 0`. Rollback: `v1.18.2`.
+- **Upstreams:** `upstreams.json` is read by the bundle's update watch; `mcp` is tested at 2.4.0 (adopted 1.18.3). RoR2EditorKit 6.x is held at the observed
   5.7.1 until a Unity 2021.3 import check (PLAN R07); the R2API ownership row is a commit pin and turns stale on
   every upstream commit by design: refresh with `scripts/refresh_r2api_ownership.py` and review the diff.
 - **NEXT ACTION:** PLAN R04 (the parallel gate was not faster on the CI runner), then the open rows in `PLAN.md`.
