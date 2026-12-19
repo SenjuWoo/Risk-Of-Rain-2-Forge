@@ -1,3 +1,11 @@
+# 1.18.3 — MCP Python SDK 2.4.0 (2026-12-18)
+
+- The optional MCP bridge moves from `mcp` 2.3.0 to 2.4.0 (`requirements-mcp.txt`). 2.4.0 requires Python 3.11+
+  (the forge already does), writes tool JSON text without indentation and drops generated schema titles. The drain
+  proxy's use of the SDK's private stream helpers still works: the stdio handshake (initialize, tools/list,
+  tools/call), the agent-contract conformance test and the full gate ran on 2.4.0. Run `forge setup` online once
+  to re-lock the wheels; `setup --offline` refuses a stale lock without touching the working environment.
+
 # 1.18.2 — Learning-loop rule for agents (2026-12-18, docs only)
 
 - `AGENTS.md` gains the learning-loop rule: read `lesson-inbox/` before working and take each lesson on its merits,
