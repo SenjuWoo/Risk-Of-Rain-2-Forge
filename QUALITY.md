@@ -5,9 +5,9 @@ tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
 Version: 1.18.3
-Commit: e5075b6
+Commit: ef27c9a
 Date: 2026-12-18
-Assessor: the forge owner session that moved the MCP pin to 2.4.0 (online `setup` re-locked the wheels; a piped stdio handshake answered initialize, tools/list with 11 tools and tools/call `forge_capabilities` on 2.4.0; `test_mcp` + `test_agent_contract` + `test_toolchain` + `test_updates` 43 OK; `forge verify` 332 tests and three real template builds); scores carry the 1.18.1 evidence on 6dd34c4 where the pin change did not touch them
+Assessor: the forge owner session that moved the MCP pin to 2.4.0 (online `setup` re-locked the wheels; a piped stdio handshake answered initialize, tools/list with 11 tools and tools/call `forge_capabilities` on 2.4.0; `test_mcp` + `test_agent_contract` + `test_toolchain` + `test_updates` 43 OK; `forge verify` 332 tests and three real template builds; CI, CodeQL, both release verifications and the install check green on ef27c9a); scores carry the 1.18.1 evidence on 6dd34c4 where the pin change did not touch them
 Verdict: solid
 Bar: this forge's previous release, v1.18.0 — full verify gate plus real template builds, published with receipt and checksums
 
@@ -17,8 +17,8 @@ Bar: this forge's previous release, v1.18.0 — full verify gate plus real templ
 | Output quality (look, feel, sound, craft against the bar) | 4 | cmd: default `doctor` 2.2 KB (was 4.5 KB), `capabilities` 6.2 KB, `--help` 2.6 KB, all under the 8 KB test ceiling; run: a typo (`buidl`) answers `next: forge build --help` |
 | Robustness (errors, edge cases, bad input, other mods/apps) | 4 | cmd: full unit suite green inside verify and on CI, including the un-skipped MCP conformance test, piped-stdin drain, skill drift by content hash and a configured folder that is gone; seen: the SDK rejects `tools/call` before `initialize` (recorded in STATE) |
 | Code and data health (structure, no dead or copied leftovers) | 4 | cmd: verify `compile` and `docs` checks ok; file: the drain proxy in `ror2forge/mcp_server.py` uses the pinned SDK's private `_lowlevel_server` and `mcp.shared._context_streams`, a known coupling to the pinned SDK, re-proven on mcp 2.4.0 by the conformance test and a live handshake |
-| Install, docs and packaging (a stranger can use it) | 4 | run: (1.18.0) a fresh clone ran `.\forge.cmd setup` and `doctor` under Windows PowerShell 5.1 (exit 0, both); cmd: `forge.cmd setup --offline` exit 0 here; cmd: `ror2-forge --version` 1.18.1 through the PATH shim; cmd: `doctor` valid, 0 failures, 0 warnings, `skills.drifted` 0; run: the published zip holds every file AGENTS.md, README and the skill name (106 entries), also guarded by a test |
-| Evidence (what was really run or seen, not assumed) | 4 | run: CI, CodeQL (actions, csharp, python), `Release verification` and `Published release verification` green on `6dd34c4`; 0 open Dependabot, code-scanning and secret-scanning alerts; downloaded assets match `SHA256SUMS` and the local double build |
+| Install, docs and packaging (a stranger can use it) | 4 | run: (1.18.0) a fresh clone ran `.\forge.cmd setup` and `doctor` under Windows PowerShell 5.1 (exit 0, both); cmd: `forge.cmd setup --offline` exit 0 here; cmd: `ror2-forge --version` 1.18.3 through the PATH shim; cmd: `doctor` valid, 0 failures, 0 warnings, `skills.drifted` 0; run: the published zip holds every file AGENTS.md, README and the skill name (106 entries), also guarded by a test |
+| Evidence (what was really run or seen, not assumed) | 4 | run: CI, CodeQL (actions, csharp, python), `Release verification` and `Published release verification` green on `ef27c9a` (v1.18.3); 0 open Dependabot, code-scanning and secret-scanning alerts; downloaded assets match `SHA256SUMS` and the local double build |
 
 Scores: 1 broken, 2 works in part, 3 works with clear gaps, 4 good with small
 gaps, 5 matches the bar. A 4 or 5 needs evidence from running, seeing or
