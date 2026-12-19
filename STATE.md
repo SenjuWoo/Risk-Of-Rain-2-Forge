@@ -4,7 +4,7 @@ Current truth only. History lives in `CHANGELOG.md` and Git; policy in `DECISION
 
 - **Goal:** give any agent current tools, exact API inspection, tested templates and an efficient modding playbook
   for Risk of Rain 2, CLI first.
-- **Version:** 1.18.2 (docs only: the AGENTS.md learning-loop rule; code, templates and pins as in 1.18.1).
+- **Version:** 1.18.3 (the optional MCP bridge pin moves to `mcp` 2.4.0; code and templates as in 1.18.1).
 - **Last known-good release:** `v1.18.2` on merge `9be8260` (PR #65), published by `scripts/cut_release.py --publish`
   with source zip (sha256 `d59d5925…`, 106 entries), `BUILD-RECEIPT.json` and `SHA256SUMS` attached in one call.
   CI, the three CodeQL analyses, `Release verification` and `Published release verification` are green on that
@@ -62,7 +62,7 @@ Release evidence: `artifacts/release-<version>/`.
 
 ## Dead ends
 
-- Sending `tools/call` to the official MCP SDK (2.3.0) before `initialize` gets -32602; it follows the 2025-06-18
+- Sending `tools/call` to the official MCP SDK (2.3.0, still so on 2.4.0) before `initialize` gets -32602; it follows the 2025-06-18
   lifecycle. Clients must initialize first.
 - Moving a published tag to fix a release: it broke the receipt/commit link once (1.17.2). Cut a new patch instead.
 
