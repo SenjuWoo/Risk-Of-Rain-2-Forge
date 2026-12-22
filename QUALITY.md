@@ -5,7 +5,7 @@ tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
 Version: 1.19.0
-Commit: pending
+Commit: 60513568f6b1
 Date: 2026-12-22
 Assessor: claude-opus-5-6, forge owner session
 Verdict: usable-with-gaps
