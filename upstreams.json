@@ -134,9 +134,9 @@
       "id": "ror2-game",
       "kind": "manual",
       "source": "Risk of Rain 2 (Steam)",
-      "tested": "26929763",
+      "tested": "27247517",
       "adopt": "docs/TOOLCHAIN.md",
-      "note": "Steam build id verified against; Unity 2021.3.45f2 runtime. Version shows at the top of TOOLCHAIN.md."
+      "note": "Steam build whose types and asset addresses tests/test_live_game.py checks; Unity 2021.3.45f2 runtime. Version shows at the top of TOOLCHAIN.md."
     },
     {
       "id": "r2api-ownership",
@@ -152,7 +152,7 @@
       "source": "NuGet package MMHOOK.RoR2 (transitive of R2API.RecalculateStats)",
       "tested": "2026.10.8",
       "adopt": "docs/TOOLCHAIN.md",
-      "note": "Transitive pin recorded in each mod's packages.lock.json; stats template only."
+      "note": "Transitive pin recorded in each mod's packages.lock.json; stats and item templates."
     },
     {
       "id": "wwise",
