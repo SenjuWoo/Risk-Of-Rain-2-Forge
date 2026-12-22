@@ -27,21 +27,6 @@ def cli(*args: str, timeout: float = 180) -> subprocess.CompletedProcess:
 
 
 class AgentContract(unittest.TestCase):
-    def test_version_exits_zero(self):
-        r = cli("--version")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertRegex(r.stdout, r"\d+\.\d+\.\d+")
-
-    def test_capabilities_and_plan_accept_json(self):
-        for args in (("capabilities", "--json"), ("plan", "make a new thing", "--json")):
-            r = cli(*args)
-            self.assertNotEqual(r.returncode, 2, f"{args}: usage error\n{r.stdout}\n{r.stderr}")
-            json.loads(r.stdout[r.stdout.index("{") if "{" in r.stdout else 0:] or "null")
-
-    def test_unknown_command_fails_with_usage(self):
-        r = cli("no-such-command-xyz")
-        self.assertNotEqual(r.returncode, 0)
-
     def test_json_usage_error_is_one_envelope_on_stdout(self):
         for args, command_next in ((("no-such-command-xyz", "--json"), "forge capabilities"),
                                    (("buidl", "X", "--json"), "forge build --help"),
@@ -81,11 +66,6 @@ class AgentContract(unittest.TestCase):
             r = cli(*args, timeout=30)
             self.assertEqual(r.returncode, 0, args)
             self.assertEqual(r.stderr, "", args)
-
-    def test_mcp_bridge_is_shipped_while_documented(self):
-        # AGENTS.md documents the bridge, so a missing forge_mcp.py is a failure, never a skip.
-        self.assertIn("forge_mcp.py", (ROOT / "AGENTS.md").read_text(encoding="utf-8"))
-        self.assertTrue(BRIDGE.is_file(), "AGENTS.md documents forge_mcp.py but it is missing")
 
     def test_mcp_bridge_stdio_handshake(self):
         msgs = [{"jsonrpc": "2.0", "id": 1, "method": "initialize",

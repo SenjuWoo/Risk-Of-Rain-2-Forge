@@ -7,6 +7,7 @@ checks are written to artifacts/verify/ and each failure points at its log.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -192,11 +193,11 @@ def verify(quick: bool = False) -> dict:
         failures.extend(found)
     if not quick:
         # The unit tests and the real template builds are independent subprocesses with their own logs and
-        # their own folders (tests: temporary folders; smoke: projects/CI*, artifacts/ForgeCI-*), so they run
-        # side by side; the result order stays fixed.
+        # their own folders (tests: temporary folders; smoke: projects/CI*, artifacts/ForgeCI-*), so they run side by
+        # side where there are cores for it (a 2-core CI runner was slower that way); the result order stays fixed.
         from concurrent.futures import ThreadPoolExecutor
         _prepare_reader()
-        with ThreadPoolExecutor(max_workers=len(FULL)) as pool:
+        with ThreadPoolExecutor(max_workers=len(FULL) if (os.cpu_count() or 1) >= 4 else 1) as pool:
             futures = [pool.submit(_timed, name, check) for name, check in FULL]
             for future in futures:
                 entry, found = future.result()
@@ -204,7 +205,7 @@ def verify(quick: bool = False) -> dict:
                 failures.extend(found)
     skipped = ([{"check": name, "reason": "--quick; run `forge verify` before a release"} for name, _ in FULL]
                if quick else [])
-    exercised = "compile and package (three templates, real compiler)" if not quick and not any(
+    exercised = "compile and package (every template, real compiler)" if not quick and not any(
         failure["check"] == "smoke" for failure in failures) else "none"
     return {"mode": "quick" if quick else "full", "checks": checks, "skipped": skipped, "failures": failures,
             "valid": not failures,

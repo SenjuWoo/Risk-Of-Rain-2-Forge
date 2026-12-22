@@ -29,7 +29,7 @@ CLI is the default. No MCP is globally registered or automatically launched.
 
 - **Names from your game, not from memory.** `symbols` searches the installed `RoR2.dll` (or any DLL) for exact class, struct, enum, interface and delegate names; `inspect` decompiles one type or one member with ILSpy, so an agent never needs a whole-game source dump.
 - **A route before any code.** `plan "add a survivor with four skills"` classifies the request and returns only the docs, R2API modules, checks and pitfalls it needs.
-- **Templates that build.** `plugin`, `stats` (R2API RecalculateStats movement speed) and `procedural` (runtime geometry, no Unity) compile against pinned NuGet references, with or without a game install.
+- **Templates that build.** `plugin`, `stats` (R2API RecalculateStats movement speed), `item` (one common item) and `procedural` (runtime geometry, no Unity) compile against pinned NuGet references, with or without a game install.
 - **Locked, reproducible builds.** `build --locked --offline` refuses a changed `packages.lock.json`, records source/DLL hashes and keeps a build log and receipt per mod.
 - **Packages that hold only your mod.** `package` audits R2API usage, dependency GUIDs and version fields, refuses stale builds, then writes a deterministic ZIP with the mod's own DLL, manifest, README, icon and declared `content/`. Reference DLLs are never packaged.
 - **A survivor playbook proven on real ports.** The [character pipeline](docs/CHARACTER_PIPELINE.md) takes another game's character to a playable survivor with skins, without a Unity editor.
@@ -65,7 +65,8 @@ NuGet references and works without an installed game. Set `ROR2_GAME_DIR` when a
 .\forge.cmd doctor                                   # game build, Unity, assembly hash, SDK and tools
 .\forge.cmd plan "add a new survivor with four skills"
 .\forge.cmd symbols CharacterBody --limit 10          # exact names from the installed RoR2.dll
-.\forge.cmd inspect RoR2.RoR2Application --member 'M:RoR2.RoR2Application.Awake'
+.\forge.cmd inspect RoR2.CharacterBody --outline --find moveSpeed
+.\forge.cmd assets "Mithrix" --type GameObject        # exact Addressables addresses and GUIDs
 .\forge.cmd lookup RiskofThunder R2API_RecalculateStats --version 1.7.0
 .\forge.cmd new MyMod --author MyTeam --template stats
 .\forge.cmd build MyMod
@@ -79,7 +80,8 @@ NuGet references and works without an installed game. Set `ROR2_GAME_DIR` when a
 
 Source lives in `projects/MyMod/src/`; package metadata lives beside it. `artifacts/` receives the checked ZIP.
 Generated mods and caches are private and excluded from source tracking. Use `--template stats` for a configurable
-movement speed example using R2API's stat event (default multiplier 1.0), or `--template procedural` for
+movement speed example using R2API's stat event (default multiplier 1.0), `--template item` for a common item with text
+and a per-stack effect, or `--template procedural` for
 runtime-generated geometry with no Unity editor.
 
 ![Terminal: forge new scaffolds BlazingSprint from the stats template; forge build compiles version 1.0.0 with SDK 11.0.100 and prints the assembly SHA-256; forge package writes a valid ZIP holding README.md, icon.png, manifest.json and plugins/BlazingSprint/BlazingSprint.dll with no audit errors or warnings and publish not requested; forge validate confirms the ZIP is valid with no errors](docs/presentation/screenshot-build.png)
@@ -97,12 +99,13 @@ not proof the mod loads in game.
 | `verify [--quick]` | Run every check on the forge itself and end with a `failures` list (check, file, cause); `--quick` skips the tests and real builds and says so |
 | `updates` | Query official package feeds on demand; report current pins, scoped candidates and lookup failures |
 | `setup [--offline]` | Restore pinned tools into this workspace |
-| `new NAME --author TEAM [--template plugin\|stats\|procedural] [--no-git]` | Create an owned mod, as its own Git repository, without replacing source |
+| `new NAME --author TEAM [--template plugin\|stats\|item\|procedural] [--no-git]` | Create an owned mod, as its own Git repository, without replacing source |
 | `build NAME [--locked] [--offline]` | Restore and compile, with source/DLL evidence and a build log |
 | `symbols QUERY [--assembly DLL] [--limit 20]` | Find exact type names through ILSpy; bounded, case-insensitive output |
-| `inspect TYPE [--assembly DLL] [--member ID]` | Decompile one exact type or member using ILSpy |
+| `inspect TYPE [--outline] [--find WORD] [--member NAME] [--assembly DLL]` | Signatures of one type, or the body of one member, through ILSpy; the DLL is found by type |
+| `assets QUERY [--type TYPE] [--limit 20]` | Exact Addressables addresses, types and GUIDs in the installed game, by address or in-game name |
 | `bump NAME patch\|minor\|major\|X.Y.Z` | Back up and update mod version fields together, then rebuild; keeps the newest backup and one before it |
-| `audit DIR [--findings-limit 12]` | Cross-check R2API usage, dependency GUIDs, the compiled assembly's references and version fields against the manifest; warn on survivor gaps and per-frame work |
+| `audit DIR [--findings-limit 12]` | Cross-check R2API usage, dependency GUIDs, the compiled assembly's references and version fields against the manifest; warn on asset addresses the game does not have, survivor gaps and per-frame work |
 | `package NAME [--skip-audit] [--keep-all]` | Validate build freshness, run the audit and create a deterministic Thunderstore ZIP; keeps the current release plus one rollback and tags a clean Git tree |
 | `validate ZIP` | Check paths, install layout, metadata, icon integrity, CRC and forbidden game references |
 | `release-check [--mode prerelease\|release] [--assets DIR] [--require-verified]` | Compare VERSION, package version, changelog and tag; with `--assets`, verify published bytes and independent CI |
@@ -119,7 +122,10 @@ prints the version. Build logs and receipts live in each mod's `build/` folder.
 
 `symbols` searches classes, interfaces, structs, enums and delegates in the installed RoR2 DLL by default, or a specific
 DLL with `--assembly`. It hides compiler-generated helpers, ranks an exact match first and reports truncation, the total
-matches and assembly hash. Feed a returned name to `inspect`; no whole-game source dump or persistent index is needed.
+matches and assembly hash. Feed a returned name to `inspect --outline`, then `--member` for a body; no whole-game source dump or persistent index is needed.
+
+`assets` decodes the catalog the game ships for Addressables: about 40,000 addresses. "Mithrix" finds `BrotherBody.prefab`,
+"MUL-T" finds `ToolbotBody.prefab`; `audit` warns when a mod names an address that is not in it.
 
 ### Iterating on a mod
 
@@ -173,7 +179,7 @@ notes. It covers source extraction, mesh/rig/clip conversion, baking runtime pac
 the verified engine facts (including why Unity audio is unavailable) and the failure modes, proven on a 44-skin
 character with no Unity editor. A Thunderstore page reads [THUNDERSTORE.md](docs/THUNDERSTORE.md).
 
-There is no survivor template: `new` scaffolds `plugin`, `stats` or `procedural`, and a survivor is built on top of one
+There is no survivor template: `new` scaffolds `plugin`, `stats`, `item` or `procedural`, and a survivor is built on top of one
 by following the pipeline above.
 
 Unity authoring is optional and needs a matching editor and verified EditorKit/ThunderKit setup. Unity itself is not
@@ -195,7 +201,7 @@ start `mcp.ps1` (or `python forge_mcp.py`) for that task, or configure that host
 
 This is a server entry example, not a provider-specific full config. Nothing here installs it into personal/global
 settings. The stdio server is named `forge`: `forge_plan`, `forge_capabilities`, `forge_doctor` and `forge_run` (any
-CLI command as an argument list, no shell) are the fleet contract, and `forge_new`, `forge_build`, `forge_inspect`,
+CLI command as an argument list, no shell) are the fleet contract, and `forge_new`, `forge_build`, `forge_inspect`, `forge_assets`,
 `forge_package`, `forge_validate`, `forge_logs` and `forge_lookup` are typed shortcuts; two guide resources carry the
 agent guide and recipes. A host must start the server before tools are callable; stop it when the RoR2 task ends. [The agent guide](docs/AGENT_GUIDE.md) and [reusable skill](skills/ror2-forge/SKILL.md)
 work with CLI-only agents too.
@@ -206,7 +212,7 @@ work with CLI-only agents too.
 flowchart TD
   GAME["Your RoR2 install (read-only)"] -->|"doctor"| FACTS["build, Unity, RoR2.dll hash"]
   GAME -->|"symbols · inspect (ILSpy)"| NAMES["exact types and members"]
-  PLAN["plan: route, docs, R2API modules"] --> NEW["new: pinned plugin / stats / procedural"]
+  PLAN["plan: route, docs, R2API modules"] --> NEW["new: pinned plugin / stats / item / procedural"]
   NAMES --> NEW
   NEW --> BUILD["build: locked NuGet refs, receipt, log"]
   BUILD --> AUDIT["audit: R2API, GUIDs, versions, survivor gaps"]
@@ -222,10 +228,9 @@ flowchart TD
 
 ## Validation and boundaries
 
-Run `.\forge.cmd verify` after setup (the unit tests and real builds of all three templates; `verify --quick` while
-iterating). MCP tests use a real local SDK client/server connection. CI also restores/builds all three templates, repeats locked offline builds and checks
-deterministic ZIPs on a clean Windows runner without a game install. [VALIDATION.md](VALIDATION.md) distinguishes
-development-machine evidence from public CI. Generated examples and evidence files are local outputs, not files shipped
+Run `.\forge.cmd verify` after setup (the unit tests and real builds of every template; `verify --quick` while
+iterating). MCP tests use a real local SDK client/server connection. CI also restores/builds every template, repeats locked offline builds and checks
+deterministic ZIPs on a clean Windows runner without a game install. Generated examples and evidence files are local outputs, not files shipped
 in a clone.
 
 New packages are local candidates. The forge refuses stale builds and different bytes under an existing artifact

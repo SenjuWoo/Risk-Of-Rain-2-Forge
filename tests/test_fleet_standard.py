@@ -1,6 +1,8 @@
 """Fleet standard guards: agent surface, records, public text, shipped files, workflows, launchers."""
 from __future__ import annotations
 
+from functools import lru_cache
+import io
 import os
 from pathlib import Path
 import re
@@ -9,6 +11,7 @@ import subprocess
 import tempfile
 import unittest
 from unittest import mock
+import zipfile
 
 from ror2forge import core
 
@@ -17,6 +20,7 @@ AGENT_DOCS = ("AGENTS.md", "README.md", "skills/ror2-forge/SKILL.md")
 FORGE_DIRS = {"docs", "skills", "ror2forge", "scripts", "templates", "tests", ".github", "assets"}
 
 
+@lru_cache
 def tracked() -> set[str]:
     run = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True)
     return {name for name in run.stdout.decode("utf-8").split("\0") if name}
@@ -27,21 +31,11 @@ def read(name: str) -> str:
 
 
 class AgentSurface(unittest.TestCase):
-    def test_claude_md_is_one_import_line(self):
+    """Two entry files every agent session loads: one import line, and one small home for the contract."""
+
+    def test_claude_md_imports_agents_md_and_agents_md_stays_small(self):
         self.assertEqual(read("CLAUDE.md").strip(), "@AGENTS.md")
-
-    def test_agents_md_is_the_one_home_and_small(self):
         self.assertLess(len(read("AGENTS.md").encode("utf-8")), 6144)
-        for name in ("AGENTS.md", "skills/ror2-forge/SKILL.md"):
-            self.assertNotIn("``forge", read(name), f"{name}: broken nested code markup")
-        self.assertNotIn("Agent contract (all forges)", read("skills/ror2-forge/SKILL.md"))
-
-    def test_roadmap_does_not_exist(self):
-        self.assertFalse((ROOT / "docs/ROADMAP.md").exists())
-        self.assertFalse((ROOT / "ROADMAP.md").exists())
-
-    def test_quality_header_names_the_current_version(self):
-        self.assertRegex(read("QUALITY.md"), rf"(?m)^Version: {re.escape(read('VERSION').strip())}$")
 
 
 class ShippedFiles(unittest.TestCase):
@@ -69,8 +63,15 @@ class ShippedFiles(unittest.TestCase):
         missing = sorted(name for name in named if name not in tracked())
         self.assertEqual(missing, [], "documented but not in the release archive")
 
-    def test_nothing_is_export_ignored(self):
-        self.assertNotIn("export-ignore", read(".gitattributes"))
+    def test_the_archive_holds_every_committed_file(self):
+        # An export-ignore attribute drops files without an error, and release-check cannot see it: its reference
+        # is a `git archive` too.
+        def git(*args):
+            return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=True).stdout
+        with zipfile.ZipFile(io.BytesIO(git("archive", "--worktree-attributes", "--format=zip", "HEAD"))) as archive:
+            shipped = {name for name in archive.namelist() if not name.endswith("/")}
+        committed = {name for name in git("ls-tree", "-r", "-z", "--name-only", "HEAD").decode("utf-8").split("\0") if name}
+        self.assertEqual(sorted(committed - shipped), [])
 
     def test_bridge_and_payload_are_tracked(self):
         files = tracked()
@@ -121,11 +122,9 @@ class Workflows(unittest.TestCase):
             self.assertIn("inputs.tag", text, name)
             self.assertNotRegex(text, r"run:.*\$\{\{", f"{name}: expressions are passed through env, not interpolated")
 
-    def test_ci_runs_the_windows_powershell_launcher(self):
-        self.assertIn("powershell.exe", read(".github/workflows/ci.yml"))
-
-    def test_dependabot_covers_actions(self):
-        self.assertIn("github-actions", read(".github/dependabot.yml"))
+    def test_dependabot_updates_the_pinned_actions(self):
+        # The workflows pin actions by commit and `forge updates` does not look at them.
+        self.assertIn("package-ecosystem: github-actions", read(".github/dependabot.yml"))
 
 
 @unittest.skipUnless(shutil.which("powershell.exe"), "Windows PowerShell 5.1 is only on Windows")

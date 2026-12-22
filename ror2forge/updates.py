@@ -142,10 +142,10 @@ def check_updates() -> dict:
     except Exception as problem:
         base, error = None, str(problem)[:500]
     jobs.extend((package, version, f"{base}{package.lower()}/index.json" if base else BEPINEX_INDEX, error) for package, version in core.PINS.items())
-    # The stats template's R2API reference is published on nuget.org.
+    # The templates' R2API references are published on nuget.org.
     jobs.extend((package, version, f"{NUGET}{package.lower()}/index.json", None)
-                for package, version in core.STATS_REFERENCES.items())
-    for dependency in (*core.SCAFFOLD_DEPENDENCIES, *core.STATS_DEPENDENCIES):
+                for package, version in core.R2API_REFERENCES.items())
+    for dependency in core.SCAFFOLD_PINS:
         team, name, version = dependency.split("-")
         jobs.append((f"{team}-{name}", version, f"{THUNDERSTORE}{team}/{name}/", None))
     with ThreadPoolExecutor(max_workers=4) as executor:

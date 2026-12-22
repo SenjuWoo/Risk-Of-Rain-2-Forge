@@ -12,13 +12,13 @@ Use `On.*` hooks only after inspecting the exact MMHOOK type/signature for this 
 
 Choose only the required modules: examples include R2API.ContentManagement, Items, Language, Prefab, Networking and Skins. Check current package metadata and source before selecting versions or plugin GUIDs. The entire R2API metapackage is not a default dependency.
 
-Create definitions/prefabs and register them during the current content-provider/content-pack lifecycle before catalogs finalize. Do not append to frozen catalogs during a run. Inspect `IContentPackProvider`, `ContentManager`, and the relevant R2API module to establish the exact registration API. Pair localization tokens with definitions. Validate pickup/display rules, icon/material references, unlock conditions, logbook visibility and dropped-item behavior. Asset addresses and catalog indices are not stable identifiers to guess.
+Create definitions/prefabs and register them during the current content-provider/content-pack lifecycle before catalogs finalize. Do not append to frozen catalogs during a run. Inspect `IContentPackProvider`, `ContentManager`, and the relevant R2API module to establish the exact registration API. Pair localization tokens with definitions. Validate pickup/display rules, icon/material references, unlock conditions, logbook visibility and dropped-item behavior. `--template item` is this route in code for one common item. Asset addresses and catalog indices are not stable identifiers to guess: `forge assets` lists the installed ones.
 
 A full playable **survivor** has its own route: `docs/CHARACTER_PIPELINE.md` carries the verified body recipe (clone, strip, hurtbox, camera, death state, skills, skins, `SurvivorDef`), the runtime-built-model pipeline for machines without a Unity editor, and the failure modes.
 
 Custom sound is its own problem: `docs/AUDIO.md` explains why `AudioClip`/`AudioSource` cannot work here, the Wwise 2023.1 bank route, the OS-mixer fallback and what it costs, and the interop bugs that make audio silent or hostile.
 
-Use the game’s existing shaders/material conventions and verified Addressables paths. The 1.5.0 migration changed equipment storage, projectile ghosts and some hooks, and obsoleted `CharacterBody.ItemBehavior`; inspect current replacement APIs rather than porting old snippets mechanically.
+Use the game’s existing shaders/material conventions and Addressables paths from `forge assets` (`forge assets HGCloudRemap --type Shader`). The 1.5.0 migration changed equipment storage, projectile ghosts and some hooks, and obsoleted `CharacterBody.ItemBehavior`, `Inventory.GetItemCount` (use `GetItemCountEffective` or `GetItemCountPermanent`) and `Inventory.GiveItem` (use `GiveItemPermanent`); inspect current replacement APIs rather than porting old snippets mechanically.
 
 ## Assets and Unity
 

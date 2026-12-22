@@ -27,7 +27,7 @@ jobs:
       - name: Install pinned local tools
         run: python forge.py setup
       # The same gate a maintainer runs locally: version labels, payload, docs-vs-parser, the unit tests
-      # (including the real MCP transport) and real builds and packages of all three templates.
+      # (including the real MCP transport) and real builds and packages of every template.
       - name: Verify (every check, ends with a failures list)
         run: .venv/Scripts/python.exe forge.py verify
       - name: Show the logs of a failed gate

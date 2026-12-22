@@ -82,7 +82,7 @@ class AdapterTests(unittest.TestCase):
                         listing = await session.list_tools()
                         names = {tool.name for tool in listing.tools}
                         self.assertEqual(names, {"forge_plan", "forge_capabilities", "forge_doctor", "forge_run",
-                                                 "forge_new", "forge_build", "forge_inspect", "forge_package",
+                                                 "forge_new", "forge_build", "forge_inspect", "forge_assets", "forge_package",
                                                  "forge_validate", "forge_logs", "forge_lookup"})
                         guide = await session.read_resource("ror2forge://agent-guide")
                         self.assertIn("runtime", guide.contents[0].text.lower())

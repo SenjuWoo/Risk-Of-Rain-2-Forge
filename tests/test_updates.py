@@ -13,7 +13,7 @@ def thunderstore_current(url):
     """Fixture: each Thunderstore pin is served and is also the latest release."""
     rest = url[len(updates.THUNDERSTORE):].strip("/").split("/")
     pins = {d.rsplit("-", 1)[0]: d.rsplit("-", 1)[1]
-            for d in (*updates.core.SCAFFOLD_DEPENDENCIES, *updates.core.STATS_DEPENDENCIES)}
+            for d in updates.core.SCAFFOLD_PINS}
     if len(rest) == 3:
         return {"version_number": rest[2]}
     return {"latest": {"version_number": pins["-".join(rest)]}, "is_deprecated": False}
@@ -70,7 +70,7 @@ class UpdateTests(TestCase):
                 return {"info": {"version": updates.toolchain.MCP_VERSION}, "releases": {updates.toolchain.MCP_VERSION: [{"yanked": False}]}}
             package = url.split("/")[-2]
             pins = {name.lower(): version for name, version in
-                    {**updates.toolchain.DOTNET_TOOLS, **updates.core.PINS, **updates.core.STATS_REFERENCES}.items()}
+                    {**updates.toolchain.DOTNET_TOOLS, **updates.core.PINS, **updates.core.R2API_REFERENCES}.items()}
             return {"versions": [pins[package]]}
         with patch.object(updates, "_bepinex_base", return_value="https://nuget.bepinex.dev/v3/package/"), patch.object(updates, "_json", side_effect=metadata):
             result = updates.check_updates()
@@ -88,7 +88,7 @@ class UpdateTests(TestCase):
                 return {"info": {"version": updates.toolchain.MCP_VERSION}, "releases": {updates.toolchain.MCP_VERSION: [{"yanked": False}]}}
             package = url.split("/")[-2]
             return {"versions": [{**updates.toolchain.DOTNET_TOOLS,
-                                  **{k.lower(): v for k, v in updates.core.STATS_REFERENCES.items()}}[package]]}
+                                  **{k.lower(): v for k, v in updates.core.R2API_REFERENCES.items()}}[package]]}
         with patch.object(updates, "_bepinex_base", side_effect=ValueError("no service endpoint")), patch.object(updates, "_json", side_effect=metadata):
             result = updates.check_updates()
         self.assertFalse(result["complete"])

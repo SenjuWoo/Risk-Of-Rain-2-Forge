@@ -21,7 +21,7 @@ Authoritative steps for cutting a Forge release. Anywhere this file and a chat l
 the bundle manifest, the unit tests and `scripts/ci_smoke.py`. It ends with a `failures` list (check, file, cause)
 and writes the full test and smoke logs to `artifacts/verify/`. `verify --quick` (under a second) skips the tests
 and the smoke run and is for iterating only. `ci_smoke` builds, locked/offline-rebuilds, packages, bumps, rebuilds
-and repackages all three templates and removes its own projects and archives, so it can be run again. It is the
+and repackages every template and removes its own projects and archives, so it can be run again. It is the
 only check that exercises the real compiler; unit tests alone do not prove a template still builds.
 
 ## 3. Land it
@@ -122,6 +122,6 @@ audit blocks.
 Pins live in code, not in template folders: `PINS` and the scaffold's Thunderstore dependency list in
 `ror2forge/core.py` (`new_mod`), `DOTNET_TOOLS` in `ror2forge/toolchain.py`, `requirements-mcp.txt`, the package
 sources in `NuGet.Config`, and `REQUIRED_CHECKS` in `ror2forge/core.py`, which must name the same check runs as the
-protected branch. The scaffold's Thunderstore pins are `SCAFFOLD_DEPENDENCIES`/`STATS_DEPENDENCIES` and its extra NuGet
-reference is `STATS_REFERENCES`, both in `ror2forge/core.py`. `forge updates` reports all of them; it does
+protected branch. The scaffold's Thunderstore pins are `SCAFFOLD_DEPENDENCIES`/`TEMPLATE_DEPENDENCIES` and its extra NuGet
+references are `TEMPLATE_REFERENCES`, all in `ror2forge/core.py`. `forge updates` reports all of them; it does
 not edit pins, and latest is not the same as compatible. After any pin change: run `forge verify`, and only then re-package. Never accept an update because the number is higher.

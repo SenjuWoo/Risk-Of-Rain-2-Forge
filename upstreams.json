@@ -56,7 +56,7 @@
       "source": "NuGet package R2API.RecalculateStats",
       "tested": "1.7.0",
       "adopt": "ror2forge/core.py",
-      "note": "Stats template reference in STATS_REFERENCES."
+      "note": "Stats and item template reference (TEMPLATE_REFERENCES)."
     },
     {
       "id": "ts-bepinexpack",
@@ -80,7 +80,39 @@
       "source": "Thunderstore package RiskofThunder-R2API_RecalculateStats",
       "tested": "1.7.0",
       "adopt": "ror2forge/core.py",
-      "note": "Stats template manifest minimum (STATS_DEPENDENCIES)."
+      "note": "Stats and item template manifest minimum (TEMPLATE_DEPENDENCIES)."
+    },
+    {
+      "id": "r2api-items",
+      "kind": "manual",
+      "source": "NuGet package R2API.Items",
+      "tested": "1.0.8",
+      "adopt": "ror2forge/core.py",
+      "note": "Item template reference; `forge updates` reports drift."
+    },
+    {
+      "id": "ts-r2api-items",
+      "kind": "manual",
+      "source": "Thunderstore package RiskofThunder-R2API_Items",
+      "tested": "1.0.8",
+      "adopt": "ror2forge/core.py",
+      "note": "Item template manifest minimum; `forge updates` reports drift."
+    },
+    {
+      "id": "r2api-language",
+      "kind": "manual",
+      "source": "NuGet package R2API.Language",
+      "tested": "1.1.0",
+      "adopt": "ror2forge/core.py",
+      "note": "Item template reference; `forge updates` reports drift."
+    },
+    {
+      "id": "ts-r2api-language",
+      "kind": "manual",
+      "source": "Thunderstore package RiskofThunder-R2API_Language",
+      "tested": "1.1.0",
+      "adopt": "ror2forge/core.py",
+      "note": "Item template manifest minimum; `forge updates` reports drift."
     },
     {
       "id": "ts-hookgenpatcher",
@@ -88,7 +120,7 @@
       "source": "Thunderstore package RiskofThunder-HookGenPatcher",
       "tested": "1.2.9",
       "adopt": "ror2forge/core.py",
-      "note": "Stats template manifest minimum (STATS_DEPENDENCIES)."
+      "note": "Stats and item template manifest minimum (TEMPLATE_DEPENDENCIES)."
     },
     {
       "id": "dotnet-sdk",
@@ -102,9 +134,9 @@
       "id": "ror2-game",
       "kind": "manual",
       "source": "Risk of Rain 2 (Steam)",
-      "tested": "26929763",
+      "tested": "27247517",
       "adopt": "docs/TOOLCHAIN.md",
-      "note": "Steam build id verified against; Unity 2021.3.45f2 runtime. Version shows at the top of TOOLCHAIN.md."
+      "note": "Steam build whose types and asset addresses tests/test_live_game.py checks; Unity 2021.3.45f2 runtime. Version shows at the top of TOOLCHAIN.md."
     },
     {
       "id": "r2api-ownership",
@@ -120,7 +152,7 @@
       "source": "NuGet package MMHOOK.RoR2 (transitive of R2API.RecalculateStats)",
       "tested": "2026.10.8",
       "adopt": "docs/TOOLCHAIN.md",
-      "note": "Transitive pin recorded in each mod's packages.lock.json; stats template only."
+      "note": "Transitive pin recorded in each mod's packages.lock.json; stats and item templates."
     },
     {
       "id": "wwise",

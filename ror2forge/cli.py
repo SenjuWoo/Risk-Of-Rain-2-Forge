@@ -32,7 +32,8 @@ EXAMPLES = {
     "build": "forge build MyMod --locked",
     "symbols": "forge symbols CharacterBody --limit 10",
     "bump": "forge bump MyMod patch",
-    "inspect": "forge inspect RoR2.CharacterBody --member M:RoR2.CharacterBody.RecalculateStats",
+    "inspect": "forge inspect RoR2.CharacterBody --outline --find moveSpeed",
+    "assets": 'forge assets "Mithrix" --type GameObject',
     "package": "forge package MyMod",
     "validate": "forge validate artifacts/MyTeam-MyMod-1.0.0.zip",
     "release-check": "forge release-check --mode prerelease",
@@ -79,7 +80,7 @@ def parser() -> argparse.ArgumentParser:
     new = commands.add_parser("new", help="Create an owned mod in projects/NAME as its own Git repository")
     new.add_argument("name", help="Letters, digits, underscores; starts with a letter")
     new.add_argument("--author", required=True, help="Thunderstore team name")
-    new.add_argument("--template", choices=["plugin", "stats", "procedural"], default="plugin")
+    new.add_argument("--template", choices=["plugin", "stats", "item", "procedural"], default="plugin")
     new.add_argument("--description", default="A Risk of Rain 2 mod.")
     new.add_argument("--no-git", action="store_true", help="Do not create a Git repository for the project")
     build = commands.add_parser("build", help="Restore pinned references and compile; never deploy")
@@ -95,8 +96,15 @@ def parser() -> argparse.ArgumentParser:
     bump.add_argument("target", help="patch, minor, major, or an explicit increasing X.Y.Z")
     inspect = commands.add_parser("inspect", help="Decompile one exact type with official ILSpy")
     inspect.add_argument("type_name")
-    inspect.add_argument("--assembly", help="Path to a managed DLL (default: the installed RoR2.dll)")
-    inspect.add_argument("--member", help="Decompile only this exact XML member ID/token to save context")
+    inspect.add_argument("--assembly", help="Path to a managed DLL (default: found by type: RoR2.dll, other game DLLs, R2API modules)")
+    inspect.add_argument("--member", help="Only this member: a plain name (every overload) or an exact XML member ID")
+    inspect.add_argument("--outline", action="store_true",
+                         help="Member signatures only, no bodies; whole types run to hundreds of KB")
+    inspect.add_argument("--find", help="With the outline: only signatures containing this text, private ones included")
+    assets = commands.add_parser("assets", help="Find exact Addressables addresses, types and GUIDs in the installed game; takes in-game names too")
+    assets.add_argument("query", nargs="+", help="Part of an address, or an English in-game name (Mithrix, Soldier's Syringe)")
+    assets.add_argument("--type", dest="kind", help="Only this asset type, e.g. GameObject, SkinDef, ItemDef, Material")
+    assets.add_argument("--limit", type=int, default=20)
     package = commands.add_parser("package", help="Package only this mod's own DLL and package metadata; keeps one rollback")
     package.add_argument("name")
     package.add_argument("--skip-audit", action="store_true",
@@ -157,7 +165,7 @@ def capabilities(examples: bool = False) -> dict:
             "guide_topics": dict(GUIDE_TOPICS), "templates": list(TEMPLATES),
             "mcp": "opt-in, never started automatically: `python forge_mcp.py` (stdio, server `forge`); tools "
                    "forge_plan, forge_capabilities, forge_doctor, forge_run (any command) and forge_new, forge_build, "
-                   "forge_inspect, forge_package, forge_validate, forge_logs, forge_lookup",
+                   "forge_inspect, forge_assets, forge_package, forge_validate, forge_logs, forge_lookup",
             "evidence_tiers": {"compile": "build", "package": "package + validate", "load": "not performed by the forge",
                                "gameplay": "not performed by the forge", "multiplayer": "not performed by the forge"}}
 
@@ -220,7 +228,14 @@ def _run(args) -> dict:
     if command == "build":
         return core.build(args.name, args.locked, args.offline)
     if command == "inspect":
+        if args.outline or args.find:
+            if args.member:
+                raise ValueError("Use --member for one body or --outline/--find for signatures, not both.")
+            return core.outline(args.type_name, args.assembly, args.find)
         return core.inspect(args.type_name, args.assembly, args.member)
+    if command == "assets":
+        from .assets import search
+        return search(" ".join(args.query), args.kind, args.limit)
     if command == "symbols":
         return core.symbols(args.query, args.assembly, args.limit)
     if command == "package":

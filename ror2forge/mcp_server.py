@@ -80,7 +80,7 @@ def forge_run(args: list[str]) -> dict[str, Any]:
 
 
 @server.tool()
-def forge_new(name: str, author: str, template: Literal["plugin", "stats", "procedural"] = "plugin", description: str = "A Risk of Rain 2 mod.") -> dict[str, Any]:
+def forge_new(name: str, author: str, template: Literal["plugin", "stats", "item", "procedural"] = "plugin", description: str = "A Risk of Rain 2 mod.") -> dict[str, Any]:
     """Create a pinned mod project under projects/; refuses to replace an existing project."""
     return _run("new", name, "--author", author, "--template", template, "--description", description)
 
@@ -92,9 +92,18 @@ def forge_build(name: str, locked: bool = False, offline: bool = False) -> dict[
 
 
 @server.tool()
-def forge_inspect(type_name: str, assembly: str | None = None, member: str | None = None) -> dict[str, Any]:
-    """Use ILSpy to inspect an exact type; defaults to the installed RoR2 assembly."""
-    return _run("inspect", type_name, *( ["--assembly", assembly] if assembly else []), *( ["--member", member] if member else []))
+def forge_inspect(type_name: str, assembly: str | None = None, member: str | None = None, outline: bool = False,
+                  find: str | None = None) -> dict[str, Any]:
+    """Decompile an exact type (default: installed RoR2.dll). Start with outline=True or find=WORD (signatures only),
+    then member=NAME for one body: whole types run to hundreds of KB."""
+    return _run("inspect", type_name, *(["--assembly", assembly] if assembly else []), *(["--member", member] if member else []),
+                *(["--outline"] if outline else []), *(["--find", find] if find else []))
+
+
+@server.tool()
+def forge_assets(query: str, asset_type: str | None = None, limit: int = 20) -> dict[str, Any]:
+    """Exact Addressables addresses, types and GUIDs in the installed game, by address part or English in-game name."""
+    return _run("assets", query, "--limit", str(limit), *(["--type", asset_type] if asset_type else []))
 
 
 @server.tool()

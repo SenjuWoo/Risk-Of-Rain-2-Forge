@@ -1,6 +1,6 @@
 """`forge updates` covers the pins `forge new` writes into every mod, not only the toolchain's.
 
-The scaffold's Thunderstore dependencies and the stats template's R2API NuGet reference were invisible to the update
+The scaffold's Thunderstore dependencies and the templates' R2API NuGet references were invisible to the update
 report: RoR2BepInExPack 1.50.0 was live against the template's 1.49.0 and nothing said so.
 """
 import json
@@ -31,19 +31,21 @@ class ScaffoldPinTests(TestCase):
         with tempfile.TemporaryDirectory(dir=core.ROOT / "artifacts") as scratch:
             root = pathlib.Path(scratch)
             (root / "templates").mkdir()
-            for name in ("plugin.cs", "stats.cs"):
+            for name in ("plugin.cs", "stats.cs", "item.cs"):
                 (root / "templates" / name).write_text((core.PACKAGE_ROOT / "templates" / name).read_text(encoding="utf-8"),
                                                        encoding="utf-8")
             with patch.object(core, "ROOT", root):
                 plain = core.new_mod("Plain", "Team")
-                stats = core.new_mod("Stats", "Team", "stats")
+                made = {name: core.new_mod(name.title(), "Team", name) for name in core.TEMPLATE_REFERENCES}
             plain_deps = core.read_json(pathlib.Path(plain["project"]) / "manifest.json")["dependencies"]
-            stats_deps = core.read_json(pathlib.Path(stats["project"]) / "manifest.json")["dependencies"]
-            stats_csproj = (pathlib.Path(stats["project"]) / "src/Stats.csproj").read_text(encoding="utf-8")
+            written = {name: (core.read_json(pathlib.Path(mod["project"]) / "manifest.json")["dependencies"],
+                              (pathlib.Path(mod["project"]) / f"src/{name.title()}.csproj").read_text(encoding="utf-8"))
+                       for name, mod in made.items()}
         self.assertEqual(plain_deps, list(core.SCAFFOLD_DEPENDENCIES))
-        self.assertEqual(stats_deps, list(core.SCAFFOLD_DEPENDENCIES) + list(core.STATS_DEPENDENCIES))
-        for package, version in core.STATS_REFERENCES.items():
-            self.assertIn(f'Include="{package}" Version="[{version}]"', stats_csproj)
+        for name, (dependencies, csproj) in written.items():
+            self.assertEqual(dependencies, [*core.SCAFFOLD_DEPENDENCIES, *core.TEMPLATE_DEPENDENCIES[name]])
+            for package, version in core.TEMPLATE_REFERENCES[name].items():
+                self.assertIn(f'Include="{package}" Version="[{version}]"', csproj)
 
 
 class ThunderstoreCheckTests(TestCase):
@@ -91,7 +93,7 @@ class ReportTests(TestCase):
                     "releases": {updates.toolchain.MCP_VERSION: [{"yanked": False}]}}
         package = url.split("/")[-2]
         pins = {name.lower(): version for name, version in
-                {**updates.toolchain.DOTNET_TOOLS, **updates.core.PINS, **updates.core.STATS_REFERENCES}.items()}
+                {**updates.toolchain.DOTNET_TOOLS, **updates.core.PINS, **updates.core.R2API_REFERENCES}.items()}
         return {"versions": [pins[package]]}
 
     def test_report_lists_every_template_pin(self):
@@ -99,14 +101,14 @@ class ReportTests(TestCase):
                 patch.object(updates, "_json", side_effect=self.feeds):
             result = updates.check_updates()
         entries = {entry["package"]: entry for entry in result["entries"]}
-        for dependency in (*core.SCAFFOLD_DEPENDENCIES, *core.STATS_DEPENDENCIES):
+        for dependency in core.SCAFFOLD_PINS:
             name, version = dependency.rsplit("-", 1)
             self.assertEqual(entries[name]["pinned"], version)
             self.assertEqual(entries[name]["status"], "update_available")
-        for package, version in core.STATS_REFERENCES.items():
+        for package, version in core.R2API_REFERENCES.items():
             self.assertEqual((entries[package]["pinned"], entries[package]["status"]), (version, "current"))
         self.assertTrue(result["complete"])
-        self.assertEqual(result["updates_available"], len(core.SCAFFOLD_DEPENDENCIES) + len(core.STATS_DEPENDENCIES))
+        self.assertEqual(result["updates_available"], len(core.SCAFFOLD_PINS))
         self.assertEqual(json.loads(json.dumps(result)), result)
 
 

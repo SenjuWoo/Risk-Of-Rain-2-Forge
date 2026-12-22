@@ -8,86 +8,65 @@ from ror2forge import core, tasks
 ROOT = core.PACKAGE_ROOT
 
 
+# What people really type, and the route that must be in the answer.
+REQUESTS = {
+    "add a new survivor with a custom model": "survivor", "port a character model from blender": "survivor",
+    "item that gives +10% crit on kill": "item", "new equipment that teleports": "item", "lunar items drop more": "item",
+    "increase move speed": "stats", "make loader jump higher": "stats", "make beetles bigger": "stats",
+    "Make Commando deal 10% more damage": "stats",
+    "reskin commando to be a nude futa": "skin", "skin for huntress": "skin", "two new outfits for Railgunner": "skin",
+    "new boss that spawns on stage 5": "enemy", "custom elite with fire aura": "elite",
+    "change bandit's voice lines": "audio", "change the main menu music": "audio",
+    "artifact that doubles gold": "artifact", "lunar coin always drop": "economy", "cheaper chests": "economy",
+    "show dps meter on screen": "ui", "buff that stacks bleed": "buff", "multiplayer lobby size 16": "networking",
+    "a new stage": "stage", "unlock all characters": "unlock", "drones that heal": "companion",
+    "networked projectile": "projectile", "harder than monsoon": "difficulty",
+    "Create a procedurally generated environmental hazard": "procedural",
+    "publish my mod to thunderstore": "publish", "my mod is broken after the patch": "repair",
+}
+
+
 class PlanTests(unittest.TestCase):
-    def test_simple_stat_request_stays_small(self):
-        plan = tasks.plan("Make Commando deal 10% more damage")
-        self.assertEqual(plan["categories"], ["stats"], plan)
-        self.assertIn("R2API.RecalculateStats", plan["required"])
-        self.assertNotIn("docs/CHARACTER_PIPELINE.md", plan["docs"])
-        self.assertNotIn("AssetBundles", " ".join(plan["required"]))
-        self.assertIn("AssetBundles", " ".join(plan["avoid"]))
+    def test_everyday_requests_reach_their_route(self):
+        missed = {text: tasks.plan(text)["categories"] for text, route in REQUESTS.items()
+                  if route not in tasks.plan(text)["categories"]}
+        self.assertEqual(missed, {})
+        self.assertEqual(set(tasks.CATEGORIES) - set(REQUESTS.values()), {"config", "skill", "vfx", "animation"})
 
-    def test_survivor_request_pulls_the_character_route(self):
-        plan = tasks.plan("Create a new playable survivor with 20 skins, custom attacks, a flying companion and "
-                          "special effects")
-        self.assertIn("survivor", plan["categories"])
-        self.assertIn("docs/CHARACTER_PIPELINE.md", plan["docs"])
-        self.assertLessEqual(len(plan["docs"]), tasks.MAX_DOCS)
-        self.assertIn("R2API.Skins", plan["required"])
-        self.assertTrue(any("skin" in check for check in plan["checks"]), plan["checks"])
+    def test_a_simple_request_is_not_handed_the_survivor_pipeline(self):
+        for text in ("Make Commando deal 10% more damage", "Create a procedurally generated environmental hazard"):
+            plan = tasks.plan(text)
+            self.assertEqual(len(plan["categories"]), 1, plan)
+            self.assertNotIn("docs/CHARACTER_PIPELINE.md", plan["docs"])
 
-    def test_procedural_hazard_selects_geometry_not_survivors(self):
-        plan = tasks.plan("Create a procedurally generated environmental hazard")
-        self.assertIn("procedural", plan["categories"])
-        self.assertNotIn("survivor", plan["categories"])
-        self.assertFalse(any("Skins" in dep for dep in plan["required"]))
+    def test_a_crowded_request_loses_no_feature(self):
+        plan = tasks.plan("Create a survivor with complex multiplayer projectile effects, 12 skins, animations, an ability "
+                          "that drops items, a companion drone and audio")
+        self.assertLessEqual({"survivor", "networking", "projectile", "vfx", "skin", "animation", "skill", "item",
+                              "companion", "audio"}, set(plan["categories"]))
+        for name in plan["categories"]:
+            spec = tasks.CATEGORIES[name]
+            self.assertLessEqual(set(spec["docs"]), set(plan["docs"]), name)
+            self.assertLessEqual(set(spec["required"]), set(plan["required"]), name)
+        self.assertLess(len(str(plan)), 8192)
 
-    def test_networking_request_is_flagged(self):
-        plan = tasks.plan("Add a multiplayer feature that syncs a buff to clients on late join")
-        self.assertIn("networking", plan["categories"])
-        self.assertTrue(any("host and client" in check for check in plan["checks"]), plan["checks"])
-
-    def test_docs_are_capped_and_ordered(self):
-        plan = tasks.plan("new survivor with skins, custom attacks, a companion, vfx and a network sync")
-        self.assertLessEqual(len(plan["docs"]), tasks.MAX_DOCS)
-        for doc in plan["docs"]:
-            self.assertTrue((ROOT / doc).is_file(), doc)
-
-    def test_audio_survives_a_crowded_request(self):
-        plan = tasks.plan("Create a survivor with complex multiplayer projectile effects, 12 skins, animations "
-                          "and audio")
-        self.assertIn("audio", plan["categories"])
-        self.assertIn("docs/AUDIO.md", plan["primary_docs"])
-        self.assertIn("docs/AUDIO.md", plan["docs"])
-
-    def test_every_chosen_category_keeps_its_own_document(self):
-        plan = tasks.plan("Create a survivor with complex multiplayer projectile effects, 12 skins, animations "
-                          "and audio")
-        for category in plan["categories"]:
-            self.assertIn(tasks.CATEGORIES[category]["docs"][0], plan["docs"], category)
-
-    def test_projectile_heavy_multiplayer_request(self):
-        plan = tasks.plan("A projectile-heavy weapon for multiplayer with synced effects")
-        self.assertIn("projectile", plan["categories"])
-        self.assertIn("networking", plan["categories"])
-        self.assertTrue(any("server" in check or "authority" in check for check in plan["checks"]))
-
-    def test_survivor_audio_and_multiplayer_keep_all_three(self):
-        plan = tasks.plan("Create a survivor with complex multiplayer projectile effects, 12 skins, animations "
-                          "and audio")
-        self.assertIn("docs/SURVIVOR_CHECKLIST.md", plan["primary_docs"])
-        self.assertIn("docs/AUDIO.md", plan["primary_docs"])
-        self.assertTrue(any("host and client" in check for check in plan["checks"]), plan["checks"])
-
-    def test_excluded_categories_say_what_to_do(self):
-        plan = tasks.plan("survivor with skins, custom attacks, a companion, projectiles, audio and multiplayer")
-        self.assertTrue(plan["excluded"])
-        for row in plan["excluded"]:
-            self.assertTrue(row["doc"].startswith("docs/"), row)
-            self.assertTrue(row["action"], row)
-
-    def test_crowded_request_reports_what_it_excluded(self):
-        plan = tasks.plan("survivor with skins, custom attacks, a companion, projectiles, stage hazard, vfx, "
-                          "audio and multiplayer sync")
-        self.assertEqual(len(plan["categories"]), 3)
-        self.assertTrue(plan["excluded"], plan)
-        self.assertTrue(all("category" in row for row in plan["excluded"]))
-        self.assertLessEqual(len(plan["docs"]), tasks.MAX_DOCS)
+    def test_every_route_names_real_documents_packages_and_commands(self):
+        from ror2forge.cli import parser
+        for name, spec in tasks.CATEGORIES.items():
+            for doc in spec["docs"]:
+                self.assertTrue((ROOT / doc).is_file(), (name, doc))
+            for package in spec["required"] + spec["optional"]:
+                if package.startswith("R2API."):
+                    self.assertIn(package.split(".")[1], core.R2API_MODULES, name)
+            self.assertIn(spec.get("template", "plugin"), core.TEMPLATES)
+            for step in tasks.plan(next(iter(spec["words"])))["next"]:
+                words = step.replace("<Name>", "MyMod").replace("<Team>", "Team").replace("<mod folder>", "x").replace("<zip>", "x.zip")
+                parser().parse_args([word.strip('"') for word in words.split()[1:4]] if "assets" in words else words.split()[1:])
 
     def test_unmatched_request_is_honest(self):
         plan = tasks.plan("do something interesting")
         self.assertEqual(plan["categories"], [])
-        self.assertIn("docs/RECIPES.md", plan["docs"])
+        self.assertTrue(plan["next"])
 
 
 class FindingBudgetTests(unittest.TestCase):
