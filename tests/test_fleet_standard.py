@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+import io
 import os
 from pathlib import Path
 import re
@@ -10,6 +11,7 @@ import subprocess
 import tempfile
 import unittest
 from unittest import mock
+import zipfile
 
 from ror2forge import core
 
@@ -26,6 +28,14 @@ def tracked() -> set[str]:
 
 def read(name: str) -> str:
     return (ROOT / name).read_text(encoding="utf-8")
+
+
+class AgentSurface(unittest.TestCase):
+    """Two entry files every agent session loads: one import line, and one small home for the contract."""
+
+    def test_claude_md_imports_agents_md_and_agents_md_stays_small(self):
+        self.assertEqual(read("CLAUDE.md").strip(), "@AGENTS.md")
+        self.assertLess(len(read("AGENTS.md").encode("utf-8")), 6144)
 
 
 class ShippedFiles(unittest.TestCase):
@@ -52,6 +62,16 @@ class ShippedFiles(unittest.TestCase):
         self.assertIn("forge_mcp.py", named)
         missing = sorted(name for name in named if name not in tracked())
         self.assertEqual(missing, [], "documented but not in the release archive")
+
+    def test_the_archive_holds_every_committed_file(self):
+        # An export-ignore attribute drops files without an error, and release-check cannot see it: its reference
+        # is a `git archive` too.
+        def git(*args):
+            return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=True).stdout
+        with zipfile.ZipFile(io.BytesIO(git("archive", "--worktree-attributes", "--format=zip", "HEAD"))) as archive:
+            shipped = {name for name in archive.namelist() if not name.endswith("/")}
+        committed = {name for name in git("ls-tree", "-r", "-z", "--name-only", "HEAD").decode("utf-8").split("\0") if name}
+        self.assertEqual(sorted(committed - shipped), [])
 
     def test_bridge_and_payload_are_tracked(self):
         files = tracked()
@@ -101,6 +121,10 @@ class Workflows(unittest.TestCase):
             self.assertNotIn("github.ref_name", text, name)
             self.assertIn("inputs.tag", text, name)
             self.assertNotRegex(text, r"run:.*\$\{\{", f"{name}: expressions are passed through env, not interpolated")
+
+    def test_dependabot_updates_the_pinned_actions(self):
+        # The workflows pin actions by commit and `forge updates` does not look at them.
+        self.assertIn("package-ecosystem: github-actions", read(".github/dependabot.yml"))
 
 
 @unittest.skipUnless(shutil.which("powershell.exe"), "Windows PowerShell 5.1 is only on Windows")

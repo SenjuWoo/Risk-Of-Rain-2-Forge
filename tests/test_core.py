@@ -335,6 +335,17 @@ class CoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 core.guide("nope")
 
+    def test_wwise_is_ready_only_with_the_version_the_game_uses(self):
+        with patch.object(core, "ROOT", REAL_ROOT):
+            self.assertIn(f"**Wwise {core.WWISE_VERSION}**", core.guide("audio")["text"])
+        with patch.object(core, "WWISE_ROOTS", (self.root,)):
+            self.assertIn("AUDIO.md", core.wwise_status()["note"])
+            for version, ready in (("2024.1.3.8749", False), ("2023.1.8.8601", True)):
+                console = self.root / f"Wwise {version}/Authoring/x64/Release/bin/WwiseConsole.exe"
+                console.parent.mkdir(parents=True)
+                console.touch()
+                self.assertEqual(core.wwise_status()["ready"], ready, version)
+
     def test_cli_exception_is_structured(self):
         output = io.StringIO()
         with redirect_stderr(output):

@@ -186,20 +186,23 @@ def discover() -> dict:
 
 
 
+WWISE_VERSION = "2023.1"      # the game's own Wwise major.minor; a bank from another one does not load
+WWISE_ROOTS = (Path(r"C:\Program Files (x86)\Audiokinetic"), Path(r"C:\Program Files\Audiokinetic"))
+
+
 def wwise_status() -> dict:
     """Locate Wwise authoring installs. Custom sound banks cannot be built without one."""
-    roots = [Path(r"C:\Program Files (x86)\Audiokinetic"), Path(r"C:\Program Files\Audiokinetic")]
     installs = []
-    for root in roots:
+    for root in WWISE_ROOTS:
         if not root.is_dir():
             continue
         for directory in sorted(root.glob("Wwise *")):
             console = directory / "Authoring" / "x64" / "Release" / "bin" / "WwiseConsole.exe"
             installs.append({"path": str(directory), "version": directory.name.replace("Wwise ", ""),
                              "console": str(console) if console.is_file() else None})
-    matching = [i for i in installs if i["version"].startswith("2023.1") and i["console"]]
-    return {"required": "2023.1", "installs": installs, "ready": bool(matching),
-            "note": None if matching else "No Wwise 2023.1 authoring install found; custom sound banks need it (account-gated download). See docs/AUDIO.md."}
+    matching = [i for i in installs if i["version"].startswith(f"{WWISE_VERSION}.") and i["console"]]
+    return {"required": WWISE_VERSION, "installs": installs, "ready": bool(matching),
+            "note": None if matching else f"No Wwise {WWISE_VERSION} authoring install found; custom sound banks need it (account-gated download). See docs/AUDIO.md."}
 
 
 # `forge guide TOPIC` -> the document it returns. One table serves guide(), doctor's payload check and the

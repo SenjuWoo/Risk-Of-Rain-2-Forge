@@ -227,6 +227,12 @@ class GitTests(Workspace):
 
 
 class VerifyTests(unittest.TestCase):
+    def test_quick_mode_runs_every_fast_check_and_names_what_it_skipped(self):
+        report = verify.verify(quick=True)
+        self.assertEqual(report["failures"], [])
+        self.assertEqual([entry["check"] for entry in report["checks"]], ["version", "payload", "compile", "docs", "companion"])
+        self.assertEqual([entry["check"] for entry in report["skipped"]], ["tests", "smoke"])
+
     def test_a_document_naming_a_command_that_does_not_exist_is_a_failure(self):
         text = ("Run `forge.cmd doctor`, then `forge teleport MyMod` and `forge guide nowhere`. The forge itself is prose.\n"
                 "`forge setup --nope` and `forge build X --locked` and `forge --debug verify --quick`\n"
