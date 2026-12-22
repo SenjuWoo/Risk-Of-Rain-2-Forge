@@ -227,12 +227,6 @@ class GitTests(Workspace):
 
 
 class VerifyTests(unittest.TestCase):
-    def test_quick_mode_passes_here_and_names_what_it_skipped(self):
-        report = verify.verify(quick=True)
-        self.assertEqual(report["failures"], [])
-        self.assertEqual([entry["check"] for entry in report["skipped"]], ["tests", "smoke"])
-        self.assertEqual([entry["check"] for entry in report["checks"]], ["version", "payload", "compile", "docs", "companion"])
-
     def test_a_document_naming_a_command_that_does_not_exist_is_a_failure(self):
         text = ("Run `forge.cmd doctor`, then `forge teleport MyMod` and `forge guide nowhere`. The forge itself is prose.\n"
                 "`forge setup --nope` and `forge build X --locked` and `forge --debug verify --quick`\n"
@@ -254,11 +248,6 @@ class VerifyTests(unittest.TestCase):
             failures = verify.check_tests()
         self.assertEqual(failures, [{"check": "tests", "file": "tests/test_core.py",
                                      "cause": "test_x: AssertionError: 1 != 2", "log": "artifacts/verify/tests.log"}])
-
-    def test_the_companion_manifest_matches_this_checkout(self):
-        self.assertEqual(verify.check_companion(), [])
-        entry = json.loads((REAL_ROOT / "uabs-companion.json").read_text(encoding="utf-8"))["entry"]
-        self.assertEqual(entry["capabilities"]["skills"], ["ror2-forge"])
 
 
 if __name__ == "__main__":

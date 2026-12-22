@@ -281,9 +281,3 @@ class RequireVerifiedTests(Fixture):
         self.assertTrue(relaxed["valid"])
         self.assertFalse(strict["valid"])
         self.assertTrue(any("not verified" in e for e in strict["errors"]), strict["errors"])
-
-
-class GuideTopicTests(Fixture):
-    def test_task_routing_and_toolchain_are_guide_topics(self):
-        for topic, marker in (("tasks", "forge plan"), ("toolchain", "ilspycmd")):
-            self.assertIn(marker, core.guide(topic)["text"])

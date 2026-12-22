@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-MODS = (("CIPlugin", "plugin"), ("CIStats", "stats"), ("CIProcedural", "procedural"))
+MODS = (("CIPlugin", "plugin"), ("CIStats", "stats"), ("CIItem", "item"), ("CIProcedural", "procedural"))
 
 
 def forge(*args):

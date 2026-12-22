@@ -6,31 +6,13 @@ Tell the forge what you are building before you read anything:
 forge plan "create a new playable survivor with 20 skins and a flying companion"
 ```
 
-It returns the categories it recognised, the **documents that matter** (never the whole docs tree), the
-frameworks that actually apply, the checks that must pass, and the tempting wrong turns to avoid. The classifier is
-data in `ror2forge/tasks.py`; add a category there rather than in prose.
+It returns every category it recognised, the **documents that matter** (never the whole docs tree), the frameworks that
+apply, the exact game and R2API types to `forge inspect` first, the checks that must pass, the tempting wrong turns, and
+the next commands. The classifier is data in `ror2forge/tasks.py`; add a category there rather than in prose.
 
-## Categories
-
-| Category | Typical request | Loads | Frameworks that matter |
-|---|---|---|---|
-| `stats` | "Commando deals 10% more" | RECIPES, RUNTIME | R2API.RecalculateStats |
-| `config` | "a settings toggle" | RECIPES, THUNDERSTORE | RiskOfOptions (optional) |
-| `item` / `buff` | custom item, debuff | RECIPES, RUNTIME, SURVIVOR_CHECKLIST | ContentManagement, Items, Language |
-| `survivor` | playable character | CHARACTER_PIPELINE, SURVIVOR_CHECKLIST, RUNTIME | ContentManagement, Skins, Prefab |
-| `skill` | attacks and cooldowns | CHARACTER_PIPELINE, RUNTIME | ContentManagement (+Networking) |
-| `enemy` / `companion` | monster, drone | RUNTIME, RECIPES | ContentManagement, Director |
-| `projectile` | bullet, blast | RUNTIME, RECIPES | ContentManagement, Prefab |
-| `stage` | new map | RECIPES, RUNTIME | ContentManagement, Stages |
-| `procedural` | generated hull, hazard | RUNTIME, RECIPES | Prefab (optional) |
-| `vfx` / `animation` | particles, clips | RUNTIME / CHARACTER_PIPELINE | Prefab / Skins |
-| `audio` | sound, Wwise bank | AUDIO, RUNTIME | none |
-| `ui` | menu, HUD | RUNTIME, RECIPES | RiskOfOptions (optional) |
-| `networking` | host/client, late join | RECIPES, RUNTIME | Networking |
-
-A request can match several. The top three are merged, every chosen category's own document is kept (the survivor
-route also keeps `SURVIVOR_CHECKLIST.md`), generic reading fills up to five documents, and required packages are
-unioned — so "survivor with skins and a network sync" does not silently pull in every framework in the registry.
+A request can match several categories. All of them are merged, so a survivor with skins, sound and multiplayer keeps
+each one's documents, packages and checks. A single weak word beside a clear match (`matched` lists every hit) does not
+add a route. When nothing matches, the answer says so: name what changes in the game and plan again.
 
 ## Per-frame work: what the audit warns about
 

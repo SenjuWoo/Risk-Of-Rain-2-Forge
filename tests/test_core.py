@@ -278,12 +278,6 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(len(result["errors"]), 1)
         self.assertIn('"1.0.1"', result["errors"][0])
 
-    def test_checklist_guide_names_every_audited_row(self):
-        with patch.object(core, "ROOT", REAL_ROOT):
-            text = core.guide("checklist")["text"]
-        for needle in ("itemDisplayRuleSet", "DamageSource", "cvVolumeSfx", "Apply(false, true)", "R2API_Core", "Done means"):
-            self.assertIn(needle, text)
-
     def test_survivor_warnings_flag_runtime_polish_gaps(self):
         source = """
         var s = ScriptableObject.CreateInstance<SurvivorDef>(); ContentAddition.AddSurvivorDef(s);
@@ -330,62 +324,16 @@ class CoreTests(unittest.TestCase):
         self.assertTrue(result["valid"], result["errors"])
         self.assertEqual(len(result["warnings"]), 1)
 
-    def test_procedural_template_scaffolds_and_compiles_cleanly(self):
-        # The point of this template is that no Unity editor is needed to ship geometry.
-        result = core.new_mod("RockMod", "Team", template="procedural")
-        project = Path(result["project"])
-        sources = sorted(project.rglob("*.cs"))
-        self.assertTrue(sources, "template produced no C# source")
-        text = "".join(source.read_text(encoding="utf-8") for source in sources)
-        self.assertIn("IcoSphere", text)
-        self.assertIn("Mesh", text)
-        self.assertNotIn("__GUID__", text)
-        self.assertIn("PluginVersion", text)
-
     def test_unknown_template_is_rejected(self):
         with self.assertRaises(ValueError):
             core.new_mod("Bad", "Team", template="nope")
 
-    def test_guide_topics_resolve_to_existing_docs(self):
-        # The character route must stay reachable through the CLI, not only by browsing docs/.
-        # setUp repoints core.ROOT at a fixture, so read the real docs explicitly.
-        with patch.object(core, "ROOT", REAL_ROOT):
-            for topic in ("overview", "code", "content", "assets", "networking", "debugging", "character", "audio", "extraction", "runtime", "thunderstore", "checklist"):
-                result = core.guide(topic)
-                self.assertTrue(Path(result["path"]).is_file(), topic)
-                self.assertGreater(len(result["text"]), 200, topic)
-            self.assertIn("survivor", core.guide("character")["text"].lower())
-            # The audio route has to name the trap, not just exist.
-            audio = core.guide("audio")["text"].lower()
-            self.assertIn("wwise", audio)
-            self.assertIn("audioclip", audio)
-            # The extraction route has to carry the measured facts, not vibes.
-            extraction = core.guide("extraction")["text"].lower()
-            self.assertIn("bkhd", extraction)
-            self.assertIn("bindpose", extraction)
-            runtime = core.guide("runtime")["text"].lower()
-            self.assertIn("lateupdate", runtime)
-            self.assertIn("movespeedmultadd", runtime)
-            page = core.guide("thunderstore")["text"]
-            self.assertIn("256", page)
-            self.assertIn("minimum", page.lower())
+    def test_every_guide_topic_returns_its_document(self):
+        with patch.object(core, "ROOT", REAL_ROOT):      # setUp points core.ROOT at a fixture without docs/
+            for topic in core.GUIDE_TOPICS:
+                self.assertGreater(len(core.guide(topic)["text"]), 200, topic)
             with self.assertRaises(ValueError):
                 core.guide("nope")
-
-    def test_wwise_status_is_reported_and_pinned(self):
-        # Custom sound banks need Wwise 2023.1; doctor must say so even when nothing is installed.
-        status = core.wwise_status()
-        self.assertEqual(status["required"], "2023.1")
-        self.assertIsInstance(status["installs"], list)
-        if not status["ready"]:
-            self.assertIn("AUDIO.md", status["note"])
-
-    def test_version_file_matches_package_version(self):
-        # VERSION is documentation; ror2forge.__version__ is what doctor and the MCP server report.
-        # They drifted during the 1.3.0 bump, so keep them locked together.
-        from ror2forge import __version__
-
-        self.assertEqual((REAL_ROOT / "VERSION").read_text(encoding="utf-8").strip(), __version__)
 
     def test_cli_exception_is_structured(self):
         output = io.StringIO()

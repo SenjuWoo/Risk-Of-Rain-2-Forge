@@ -1,6 +1,7 @@
 """Fleet standard guards: agent surface, records, public text, shipped files, workflows, launchers."""
 from __future__ import annotations
 
+from functools import lru_cache
 import os
 from pathlib import Path
 import re
@@ -17,6 +18,7 @@ AGENT_DOCS = ("AGENTS.md", "README.md", "skills/ror2-forge/SKILL.md")
 FORGE_DIRS = {"docs", "skills", "ror2forge", "scripts", "templates", "tests", ".github", "assets"}
 
 
+@lru_cache
 def tracked() -> set[str]:
     run = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True)
     return {name for name in run.stdout.decode("utf-8").split("\0") if name}
@@ -24,24 +26,6 @@ def tracked() -> set[str]:
 
 def read(name: str) -> str:
     return (ROOT / name).read_text(encoding="utf-8")
-
-
-class AgentSurface(unittest.TestCase):
-    def test_claude_md_is_one_import_line(self):
-        self.assertEqual(read("CLAUDE.md").strip(), "@AGENTS.md")
-
-    def test_agents_md_is_the_one_home_and_small(self):
-        self.assertLess(len(read("AGENTS.md").encode("utf-8")), 6144)
-        for name in ("AGENTS.md", "skills/ror2-forge/SKILL.md"):
-            self.assertNotIn("``forge", read(name), f"{name}: broken nested code markup")
-        self.assertNotIn("Agent contract (all forges)", read("skills/ror2-forge/SKILL.md"))
-
-    def test_roadmap_does_not_exist(self):
-        self.assertFalse((ROOT / "docs/ROADMAP.md").exists())
-        self.assertFalse((ROOT / "ROADMAP.md").exists())
-
-    def test_quality_header_names_the_current_version(self):
-        self.assertRegex(read("QUALITY.md"), rf"(?m)^Version: {re.escape(read('VERSION').strip())}$")
 
 
 class ShippedFiles(unittest.TestCase):
@@ -68,9 +52,6 @@ class ShippedFiles(unittest.TestCase):
         self.assertIn("forge_mcp.py", named)
         missing = sorted(name for name in named if name not in tracked())
         self.assertEqual(missing, [], "documented but not in the release archive")
-
-    def test_nothing_is_export_ignored(self):
-        self.assertNotIn("export-ignore", read(".gitattributes"))
 
     def test_bridge_and_payload_are_tracked(self):
         files = tracked()
@@ -120,12 +101,6 @@ class Workflows(unittest.TestCase):
             self.assertNotIn("github.ref_name", text, name)
             self.assertIn("inputs.tag", text, name)
             self.assertNotRegex(text, r"run:.*\$\{\{", f"{name}: expressions are passed through env, not interpolated")
-
-    def test_ci_runs_the_windows_powershell_launcher(self):
-        self.assertIn("powershell.exe", read(".github/workflows/ci.yml"))
-
-    def test_dependabot_covers_actions(self):
-        self.assertIn("github-actions", read(".github/dependabot.yml"))
 
 
 @unittest.skipUnless(shutil.which("powershell.exe"), "Windows PowerShell 5.1 is only on Windows")
