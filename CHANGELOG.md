@@ -1,3 +1,11 @@
+# 1.19.1 — MCP Python SDK 2.4.1 (2026-12-23)
+
+- The optional MCP bridge moves from `mcp` 2.4.0 to 2.4.1 (`requirements-mcp.txt`). For a stdio server the update only
+  cuts log messages at 4,096 characters; the rest is HTTP request decoding, a limit on elicitation lists and
+  documentation. The stdio handshake (initialize, tools/list, tools/call) and the agent-contract conformance test ran on
+  2.4.1. Run `forge setup` online once to re-lock the wheels; `setup --offline` refuses a stale lock without touching the
+  working environment.
+
 # 1.19.0 — Real asset addresses, readable types, an item template (2026-12-22)
 
 **New**

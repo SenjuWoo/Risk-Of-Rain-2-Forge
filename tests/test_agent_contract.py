@@ -85,13 +85,13 @@ class AgentContract(unittest.TestCase):
         names = [t["name"] for t in replies[2]["result"]["tools"]]
         for k in ("plan", "capabilities", "doctor", "run"):  # a richer server may add tools; these four are the contract
             self.assertIn(f"{tid}_{k}", names)
-        # A wrong prefix is refused, not guessed. The official SDK (mcp 2.4.0) answers an unknown tool with an
+        # A wrong prefix is refused, not guessed. The official SDK (mcp 2.4.1) answers an unknown tool with an
         # isError result instead of a JSON-RPC error; both are refusals and neither runs a tool.
         wrong = replies[3]
         self.assertTrue("error" in wrong or wrong.get("result", {}).get("isError") is True, wrong)
         self.assertNotIn("structuredContent", wrong.get("result", {}), wrong)
         self.assertEqual(replies[4]["error"]["code"], -32601)
-        # The official SDK (mcp 2.4.0) answers a tools/call sent before `initialize` with -32602, as the
+        # The official SDK (mcp 2.4.1) answers a tools/call sent before `initialize` with -32602, as the
         # 2025-06-18 lifecycle requires, so the single-call check opens the session first.
         call = [msgs[0], msgs[1],
                 {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": f"{tid}_capabilities", "arguments": {}}}]

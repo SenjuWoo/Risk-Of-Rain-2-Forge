@@ -4,13 +4,13 @@ Current truth only. History lives in `CHANGELOG.md` and Git; policy in `DECISION
 
 - **Goal:** give any agent current tools, exact API inspection, tested templates and an efficient modding playbook
   for Risk of Rain 2, CLI first.
-- **Version:** 1.19.0, prepared locally and not released (asset catalog, type outlines, item template, wider routing).
+- **Version:** 1.19.1 (MCP Python SDK 2.4.1).
 - **Last known-good release:** `v1.18.3` on merge `ef27c9a` (PR #67), source zip sha256 `3a14fe8e…`; CI, CodeQL and both
   release verifications green, downloaded assets match. Rollback: `v1.18.2`.
-- **Upstreams:** `upstreams.json` is read by the bundle's update watch; `mcp` is tested at 2.4.0 (adopted 1.18.3). RoR2EditorKit 6.x is held at the observed
+- **Upstreams:** `upstreams.json` is read by the bundle's update watch; `mcp` is tested at 2.4.1 (adopted 1.19.1). RoR2EditorKit 6.x is held at the observed
   5.7.1 until a Unity 2021.3 import check (PLAN R07); the R2API ownership row is a commit pin and turns stale on
   every upstream commit by design: refresh with `scripts/refresh_r2api_ownership.py` and review the diff.
-- **NEXT ACTION:** release 1.19.0 with `RELEASE_PROCESS.md` from step 3, then the open rows in `PLAN.md`.
+- **NEXT ACTION:** the open rows in `PLAN.md`.
 
 ## Run it
 
@@ -59,7 +59,7 @@ Release evidence: `artifacts/release-<version>/`.
 
 - `lrapi_returns.json` in StreamingAssets looks like the simpler asset list; some of its rows have no path. The address
   list is `aa/catalog.json`.
-- Sending `tools/call` to the official MCP SDK (2.3.0, still so on 2.4.0) before `initialize` gets -32602; it follows the 2025-06-18
+- Sending `tools/call` to the official MCP SDK (2.3.0, still so on 2.4.1) before `initialize` gets -32602; it follows the 2025-06-18
   lifecycle. Clients must initialize first.
 - Moving a published tag to fix a release: it broke the receipt/commit link once (1.17.2). Cut a new patch instead.
 
