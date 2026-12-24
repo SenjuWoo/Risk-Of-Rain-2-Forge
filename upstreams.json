@@ -6,7 +6,7 @@
       "id": "mcp",
       "kind": "pypi",
       "source": "mcp",
-      "tested": "2.4.0",
+      "tested": "2.4.1",
       "adopt": "requirements-mcp.txt",
       "note": "Optional stdio adapter; setup re-locks wheels when the pin changes."
     },
