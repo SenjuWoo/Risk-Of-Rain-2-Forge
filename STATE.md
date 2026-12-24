@@ -5,8 +5,8 @@ Current truth only. History lives in `CHANGELOG.md` and Git; policy in `DECISION
 - **Goal:** give any agent current tools, exact API inspection, tested templates and an efficient modding playbook
   for Risk of Rain 2, CLI first.
 - **Version:** 1.19.1 (MCP Python SDK 2.4.1).
-- **Last known-good release:** `v1.18.3` on merge `ef27c9a` (PR #67), source zip sha256 `3a14fe8e…`; CI, CodeQL and both
-  release verifications green, downloaded assets match. Rollback: `v1.18.2`.
+- **Last known-good release:** `v1.19.1` on merge `d8d7bd9` (PR #70), source zip sha256 `27234ae0…`; CI, CodeQL and both
+  release verifications green, downloaded assets match. Rollback: `v1.19.0`.
 - **Upstreams:** `upstreams.json` is read by the bundle's update watch; `mcp` is tested at 2.4.1 (adopted 1.19.1). RoR2EditorKit 6.x is held at the observed
   5.7.1 until a Unity 2021.3 import check (PLAN R07); the R2API ownership row is a commit pin and turns stale on
   every upstream commit by design: refresh with `scripts/refresh_r2api_ownership.py` and review the diff.
