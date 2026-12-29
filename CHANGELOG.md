@@ -1,3 +1,8 @@
+# 1.19.2 — `inspect` finds the game's main types (2026-12-29)
+
+- `forge inspect` said that no assembly declares `RoR2.CharacterBody`, `RoR2.ItemDef`, `RoR2.SkinDef` and 40 other types its own
+  routes recommend. .NET stores such a name as the tail of a longer one, and the search only knew names that stand alone.
+
 # 1.19.1 — MCP Python SDK 2.4.1 (2026-12-23)
 
 - The optional MCP bridge moves from `mcp` 2.4.0 to 2.4.1 (`requirements-mcp.txt`). For a stdio server the update only
