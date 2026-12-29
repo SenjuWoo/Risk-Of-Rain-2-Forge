@@ -4,15 +4,16 @@ How good the current version really is, scored from evidence. "Done" means the
 tasks are finished; this file says whether the result is good. Re-assess after
 every release or any change that touches what is scored here.
 
-Version: 1.19.1
-Commit: a3b63ae66ab5
-Date: 2026-12-23
+Version: 1.19.2
+Commit: cc720875dcaa
+Date: 2026-12-29
 Assessor: claude-opus-5-6, forge owner session
 Verdict: usable-with-gaps
 Bar: what an expert RoR2 modder does by hand today: ILSpy or dnSpy for the API, an address list for assets, a proven template, a clean Thunderstore package that works in a two-player run
 
 | Dimension | Score | Evidence |
 |---|---|---|
+| `inspect` finds the game's types (1.19.2) | 4 | compare: of the 57 types the routes recommend, 43 were called missing on 1.19.1; the search now finds names stored as the tail of a longer one, and ILSpy's list still decides. |
 | Works as asked (every requested feature, end to end) | 3 | cmd: `forge.cmd verify` valid; run: `new --template item`, `build`, `audit` on a scratch mod with 0 errors and 0 warnings, both asset addresses confirmed in the installed catalog; cmd: 29 everyday requests reach their route (11 of 24 tried on 1.18.3 matched nothing or only a side word). Not run: any mod in the game |
 | Output quality (look, feel, sound, craft against the bar) | 4 | cmd: `inspect RoR2.CharacterBody` 278 KB, with `--outline` 18 KB; run: `assets "Mithrix"` answers `BrotherBody.prefab` first, `assets "MUL-T"` the Toolbot survivor and body, with type and GUID |
 | Robustness (errors, edge cases, bad input, other mods/apps) | 4 | cmd: a catalog from another Addressables version, a missing game, a misspelled member and an unknown type each give a named error or `unchecked` (tests); usage errors stay one JSON envelope |

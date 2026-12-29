@@ -1,10 +1,12 @@
 # Risk of Rain 2 Forge - state
 
+Latest change, 1.19.2 (2026-12-29): see the top of `CHANGELOG.md`; evidence in `QUALITY.md`. The open rows of the audit of that day are in the bundle's `PLAN.md` (T01).
+
 Current truth only. History lives in `CHANGELOG.md` and Git; policy in `DECISIONS.md`; open work in `PLAN.md`.
 
 - **Goal:** give any agent current tools, exact API inspection, tested templates and an efficient modding playbook
   for Risk of Rain 2, CLI first.
-- **Version:** 1.19.1 (MCP Python SDK 2.4.1).
+- **Version:** 1.19.2 (MCP Python SDK 2.4.1).
 - **Last known-good release:** `v1.19.1` on merge `d8d7bd9` (PR #70), source zip sha256 `27234ae0…`; CI, CodeQL and both
   release verifications green, downloaded assets match. Rollback: `v1.19.0`.
 - **Upstreams:** `upstreams.json` is read by the bundle's update watch; `mcp` is tested at 2.4.1 (adopted 1.19.1). RoR2EditorKit 6.x is held at the observed

@@ -643,7 +643,8 @@ def _declaring_assembly(type_name: str) -> Path:
         default = assembly_path()
         candidates = [default, *sorted(path for path in default.parent.glob("*.dll") if path != default)]
         missing = f"No assembly of the installed game declares {type_name}; search it with `forge symbols`."
-    needle, seen = b"\0" + short.encode() + b"\0", set()
+    # .NET stores a name that ends a longer one only once, as that one's tail: no NUL stands before it.
+    needle, seen = short.encode() + b"\0", set()
     for path in candidates:
         if path.name in seen or needle not in path.read_bytes():
             continue
